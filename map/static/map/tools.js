@@ -58,6 +58,18 @@ var Tools = {};
         }
       },
     },
+    {
+      id: "measure",
+      label: "Measure",
+      description: "Draw a line, circle, rectangle or freehand shape to read its length and area.",
+      needsSave: false,
+      icon: function() { return headerIcon("measurePanel", ".toolPanelHeaderIcon svg"); },
+      open: function() {
+        if (window.MeasureTool) {
+          MeasureTool.open();
+        }
+      },
+    },
   ];
 
   function hasSave() {
@@ -96,7 +108,7 @@ var Tools = {};
     Panels.openTool(toolsPanel);
   };
 
-  // Open one tool by id ("copyPaste", "network") -- the search bar's entry.
+  // Open one tool by id ("copyPaste", "network", "measure") -- the search bar's entry.
   Tools.open = function(id) {
     for (var i = 0; i < TOOLS.length; i++) {
       if (TOOLS[i].id === id) {

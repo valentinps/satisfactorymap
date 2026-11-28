@@ -224,7 +224,7 @@
 
   // Pre-adopt the panels so their first open does not reparent (and reset)
   // live form state.
-  ["toolsPanel", "copyPastePanel", "pastePanel", "networkPanel"].forEach(function(id) {
+  ["toolsPanel", "copyPastePanel", "pastePanel", "networkPanel", "measurePanel"].forEach(function(id) {
     var el = document.getElementById(id);
     if (el) {
       el.style.display = "none";
