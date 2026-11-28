@@ -1335,6 +1335,14 @@ button:focus-visible, select:focus-visible, input[type="checkbox"]:focus-visible
   font-size: var(--fs-sm);
 }
 
+/* The shared .bar track has no width of its own (its fill is a percentage of
+   it), so in this flex row it must take the space left between label and
+   count -- without this it collapses to 0px and the chart disappears. */
+.recipeBarRow .bar {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .recipeBarCount {
   flex: none;
   width: 36px;
