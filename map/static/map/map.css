@@ -3071,6 +3071,10 @@ button:focus-visible, select:focus-visible, input[type="checkbox"]:focus-visible
   margin-bottom: 4px;
 }
 
+.measureFinishBtn {
+  margin-top: 8px;
+}
+
 .measureListHead {
   display: flex;
   align-items: center;

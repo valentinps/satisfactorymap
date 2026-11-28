@@ -53,7 +53,7 @@ var MeasureTool = {};
   var SHAPES = {
     line: {
       label: "Line",
-      hint: "Click to add points; double-click or Enter to finish. Click the first point to close the shape and get its area. Backspace removes the last point, Shift snaps to 45°.",
+      hint: "Click to add points. Double-click, Enter, Esc or Finish line keeps the line as it is; click the first point instead to close it into an area. Backspace removes the last point, Shift snaps to 45°.",
       dragShape: false,
     },
     circle: {
@@ -624,6 +624,20 @@ var MeasureTool = {};
     renderDraft();
   }
 
+  // Stopping (Escape, the Finish button, switching shape, putting the pencil
+  // down, closing the tool) keeps a line that already has a segment, as an
+  // open line -- an area is never required. Anything not yet measurable (a
+  // single point, a half-placed circle or rectangle) is dropped.
+  function commitDraft() {
+    if (draft && draft.kind === "line" && draft.pts.length >= 2) {
+      draft.closing = false;
+      draft.hover = null;
+      finishDraft();
+    } else {
+      cancelDraft();
+    }
+  }
+
   // ---- Keyboard ----------------------------------------------------------------
 
   function isTyping(e) {
@@ -649,11 +663,7 @@ var MeasureTool = {};
       }
     } else if (e.key === "Enter" && draft && draft.kind === "line") {
       e.preventDefault();
-      if (draft.pts.length >= 2) {
-        finishDraft();
-      } else {
-        cancelDraft();
-      }
+      commitDraft();
     } else if ((e.key === "Backspace" || e.key === "Delete") && draft && draft.kind === "line") {
       e.preventDefault();
       draft.pts.pop();
@@ -715,10 +725,10 @@ var MeasureTool = {};
   }
 
   function setArmed(on) {
-    armed = on;
     if (!on) {
-      cancelDraft();
+      commitDraft();
     }
+    armed = on;
     applyMapHandlers();
     if (on && window.Tooltip) {
       Tooltip.hide(); // An object tooltip left up from before would sit over the drawing.
@@ -728,7 +738,7 @@ var MeasureTool = {};
 
   function setShape(kind) {
     if (draft && draft.kind !== kind) {
-      cancelDraft();
+      commitDraft();
     }
     shape = kind;
     setArmed(true);
@@ -811,6 +821,14 @@ var MeasureTool = {};
     dom.live.style.display = "";
     dom.live.appendChild(el("div", "kicker", "Drawing · " + SHAPES[draft ? draft.kind : shape].label));
     dom.live.appendChild(detailTable(info.rows));
+    if (draft && draft.kind === "line") {
+      var finish = el("button", "btn btn-primary btn-block measureFinishBtn", "Finish line");
+      finish.type = "button";
+      finish.disabled = draft.pts.length < 2;
+      finish.title = "Keep this line as it is (Enter / Esc)";
+      finish.addEventListener("click", commitDraft);
+      dom.live.appendChild(finish);
+    }
   }
 
   var SHAPE_ICON_IDS = { line: "measureIconLine", circle: "measureIconCircle", rect: "measureIconRect", freehand: "measureIconFreehand" };
@@ -948,14 +966,15 @@ var MeasureTool = {};
   // tooltip pin or a Ctrl+click selection, and hover tooltips stay quiet.
   MeasureTool.isArmed = function() { return open && armed; };
 
-  // Escape: drop the shape in progress, then put the pencil down, then (the
-  // tool layer) close the panel -- one press per step.
+  // Escape: stop the shape in progress (a line is kept, see commitDraft), then
+  // put the pencil down, then (the tool layer) close the panel -- one press
+  // per step.
   UI.onEscape(UI.LAYER.placement, function() {
     if (!open || !armed) {
       return false;
     }
     if (draft) {
-      cancelDraft();
+      commitDraft();
     } else {
       setArmed(false);
     }
