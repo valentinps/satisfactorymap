@@ -204,6 +204,13 @@ var FindItem = {};
     'stroke-width="1.8" stroke-linecap="round"/></svg>'
   );
 
+  var MEASURE_ICON_URL = "data:image/svg+xml," + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="26" height="26">' +
+    '<g transform="rotate(-30 12 12)" fill="none" stroke="#c8ff3d" stroke-linecap="round">' +
+    '<rect x="2.5" y="8" width="19" height="8" rx="1.5" stroke-width="1.7"/>' +
+    '<path d="M6.5 8v3M10 8v2M13.5 8v3M17 8v2" stroke-width="1.5"/></g></svg>'
+  );
+
   // tools.js loads after this file, so resolve Tools at click time.
   function openTool(id) {
     return function() {
@@ -225,6 +232,12 @@ var FindItem = {};
       label: "Copy & paste",
       iconUrl: COPY_PASTE_ICON_URL,
       open: openTool("copyPaste"),
+    },
+    {
+      kind: "tool",
+      label: "Measure distance & area",
+      iconUrl: MEASURE_ICON_URL,
+      open: openTool("measure"),
     },
   ];
 

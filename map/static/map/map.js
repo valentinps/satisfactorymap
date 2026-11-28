@@ -2416,6 +2416,9 @@ var MapApp = {};
       if (window.NetworkTool && NetworkTool.isHoveringLink()) {
         return; // A network link's own tooltip is up under this cursor (see network.js).
       }
+      if (window.MeasureTool && MeasureTool.isArmed()) {
+        return; // Measuring: the cursor is drawing a shape (see measure.js).
+      }
       var now = Date.now();
       if (now - lastHoverTime < HOVER_THROTTLE_MS) {
         return;
@@ -2445,6 +2448,9 @@ var MapApp = {};
       }
       if (window.NetworkTool && NetworkTool.isPicking()) {
         return; // The click adds (or removes) a network point (see network.js).
+      }
+      if (window.MeasureTool && MeasureTool.isArmed()) {
+        return; // The click is part of a measurement shape (see measure.js).
       }
       if (e.originalEvent && (e.originalEvent.ctrlKey || e.originalEvent.metaKey)) {
         // Ctrl+click toggles the object in/out of the selection instead of

@@ -84,7 +84,7 @@
   <div id="topBarActions">
   <!-- Opens the Tools tab in the right tool dock (tools.js), which lists
        every map tool; clicking it again while a tool is up closes the dock. -->
-  <button id="toolsButton" class="topPillButton" type="button" title="Map tools: copy &amp; paste, network finder" aria-pressed="false" aria-controls="toolPanels">
+  <button id="toolsButton" class="topPillButton" type="button" title="Map tools: copy &amp; paste, network finder, measure" aria-pressed="false" aria-controls="toolPanels">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
         <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
       </svg>
@@ -593,6 +593,61 @@
   </div>
 </div>
 
+<!-- Measure (measure.js): draw a line, circle, rectangle or freehand shape on
+     the map and read its length / area. Shares the right tool dock with the
+     other tool panels (panels.js moves it there). Each shape button's icon is
+     also cloned into the measurement cards, by id. -->
+<div id="measurePanel" class="toolPanel" style="display:none">
+  <div class="toolPanelHeader">
+    <button id="measurePanelBack" class="btn btn-ghost btn-icon toolPanelBack" type="button" title="All tools" aria-label="Back to all tools">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+        <polyline points="15 6 9 12 15 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+    <span class="toolPanelHeaderIcon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <g transform="rotate(-30 12 12)" fill="none" stroke="#c8ff3d" stroke-linecap="round"><rect x="2.5" y="8" width="19" height="8" rx="1.5" stroke-width="1.7"/><path d="M6.5 8v3M10 8v2M13.5 8v3M17 8v2" stroke-width="1.5"/></g>
+    </svg></span>
+    <div class="toolPanelHeadings">
+      <span class="toolPanelTitle">Measure</span>
+      <span class="toolPanelSubtitle">Distances and areas on the map</span>
+    </div>
+    <button id="measurePanelClose" class="btn btn-ghost btn-icon" type="button" title="Close" aria-label="Close measure">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+        <path d="M6 6 18 18M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    </button>
+  </div>
+  <div class="toolPanelBody">
+    <div class="kicker">Shape</div>
+    <div id="measureShapes" class="measureShapes" role="group" aria-label="Measurement shape">
+      <button class="measureShapeBtn" type="button" data-shape="line" aria-pressed="false" title="Line (click points)">
+        <span id="measureIconLine"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 18 10 9l5 6 5-9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/><circle cx="4" cy="18" r="1.8" fill="currentColor"/><circle cx="10" cy="9" r="1.8" fill="currentColor"/><circle cx="15" cy="15" r="1.8" fill="currentColor"/><circle cx="20" cy="6" r="1.8" fill="currentColor"/></svg></span>
+        <span>Line</span>
+      </button>
+      <button class="measureShapeBtn" type="button" data-shape="circle" aria-pressed="false" title="Circle (drag from the centre)">
+        <span id="measureIconCircle"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 12h8" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 2"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg></span>
+        <span>Circle</span>
+      </button>
+      <button class="measureShapeBtn" type="button" data-shape="rect" aria-pressed="false" title="Rectangle (drag corner to corner)">
+        <span id="measureIconRect"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
+        <span>Rectangle</span>
+      </button>
+      <button class="measureShapeBtn" type="button" data-shape="freehand" aria-pressed="false" title="Freehand (hold and draw)">
+        <span id="measureIconFreehand"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 16c2-6 5-9 7-7s-2 7 1 8 5-6 8-9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span>Freehand</span>
+      </button>
+    </div>
+    <p id="measureHint" class="toolHint"></p>
+    <div id="measureLive" class="measureLive" style="display:none" aria-live="polite"></div>
+    <div class="measureListHead">
+      <div class="kicker">Measurements <span id="measureCount" class="measureCount"></span></div>
+      <button id="measureClearBtn" class="btn btn-ghost" type="button" style="display:none">Clear all</button>
+    </div>
+    <p id="measureEmpty" class="toolHint">Nothing measured yet.</p>
+    <div id="measureList" class="measureList"></div>
+  </div>
+</div>
+
 <!-- "Optimal network finder (EMST)" (network.js) -- opened from the Tools
      tab (tools.js) or by typing its name in the search bar. Shares the right
      tool dock with the other tool panels (panels.js moves it there);
@@ -732,6 +787,7 @@
 <script src="editor.js"></script>
 <script src="emst.js"></script>
 <script src="network.js"></script>
+<script src="measure.js"></script>
 <script src="tools.js"></script>
 <script src="data.js"></script>
 </body>
