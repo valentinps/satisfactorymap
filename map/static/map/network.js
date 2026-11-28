@@ -73,6 +73,9 @@ var NetworkTool = {};
   // panel is measured from it -- so it gets its own mark: a filled core in
   // the tool's cyan inside a white ring, twice the size of an ordinary point.
   var DESTINATION_RADIUS = 9;
+  // A junction is not one of YOUR points, so it must not look like one: a
+  // small white ring with a dark core instead of a filled cyan dot.
+  var JUNCTION_RADIUS = 4;
   // Above this many points the tree is recomputed when the slider is
   // RELEASED rather than on every drag frame. The maths stays in the tens of
   // milliseconds either way; it is redrawing tens of thousands of canvas
@@ -107,6 +110,9 @@ var NetworkTool = {};
   var flashIndex = -1;  // Point briefly called out after a duplicate click.
   var flashTimer = null;
   var mode = "euclidean";
+  // Steiner junctions (steiner.js): the network may branch at new points of
+  // its own. Only without a destination -- see effectiveSteiner.
+  var steinerOn = false;
   var result = null;    // {mode, edges: [{a, b, len}], total, ms}
   var picking = false;
   var open = false;
@@ -148,6 +154,9 @@ var NetworkTool = {};
       modeStraight: document.getElementById("networkModeStraight"),
       modeAxis: document.getElementById("networkModeAxis"),
       modeHint: document.getElementById("networkModeHint"),
+      steiner: document.getElementById("networkSteiner"),
+      steinerRow: document.getElementById("networkSteinerRow"),
+      steinerHint: document.getElementById("networkSteinerHint"),
       pickBtn: document.getElementById("networkPickBtn"),
       selectionBtn: document.getElementById("networkSelectionBtn"),
       coordX: document.getElementById("networkCoordX"),
@@ -182,6 +191,12 @@ var NetworkTool = {};
     });
     dom.modeStraight.addEventListener("click", function() { setMode("euclidean"); });
     dom.modeAxis.addEventListener("click", function() { setMode("rectilinear"); });
+    dom.steiner.addEventListener("change", function() {
+      steinerOn = dom.steiner.checked;
+      if (result) {
+        compute(); // A different network, so re-solve rather than redraw.
+      }
+    });
     dom.pickBtn.addEventListener("click", function() { setPicking(!picking); });
     dom.selectionBtn.addEventListener("click", addFromSelection);
     dom.coordAdd.addEventListener("click", addFromCoordInputs);
@@ -577,10 +592,25 @@ var NetworkTool = {};
       ys[i] = points[i].y;
     }
     var options = destination === -1 ? null : { root: destination, alpha: alpha };
+    var useSteiner = effectiveSteiner();
     var started = performance.now();
-    var tree = mode === "rectilinear"
-      ? Emst.rectilinear(xs, ys, options)
-      : Emst.euclidean(xs, ys, options);
+    var tree;
+    var junctions = [];
+    var mstTotal = 0;
+    if (useSteiner) {
+      // Junction nodes come back after the points (indices >= points.length);
+      // nodeAt() resolves either kind.
+      var steiner = Steiner.solve(xs, ys, mode);
+      for (var j = points.length; j < steiner.xs.length; j++) {
+        junctions.push({ x: steiner.xs[j], y: steiner.ys[j] });
+      }
+      mstTotal = steiner.mstTotal;
+      tree = { edges: steiner.edges, total: steiner.total, paths: null, pathTotal: 0, directTotal: 0 };
+    } else {
+      tree = mode === "rectilinear"
+        ? Emst.rectilinear(xs, ys, options)
+        : Emst.euclidean(xs, ys, options);
+    }
     var elapsed = performance.now() - started;
     // Sorted longest first, which numbers the links by how much they matter:
     // "Link 1" in a hover tooltip (and the first rows of a copied export) is
@@ -590,6 +620,9 @@ var NetworkTool = {};
       mode: mode,
       edges: edges,
       total: tree.total,
+      steiner: useSteiner,
+      junctions: junctions,
+      mstTotal: mstTotal,
       ms: elapsed,
       destination: destination,
       alpha: alpha,
@@ -611,9 +644,33 @@ var NetworkTool = {};
     return { x: right.x, y: left.y, first: left, second: right };
   }
 
+  // Steiner junctions are not points but share the edges' index space: the
+  // first points.length indices are the points, the rest junctions.
+  function nodeAt(index) {
+    return index < points.length ? points[index] : result.junctions[index - points.length];
+  }
+
+  function isJunction(index) {
+    return index >= points.length;
+  }
+
+  function nodeName(index) {
+    return isJunction(index) ? "J" + (index - points.length + 1) : String(index + 1);
+  }
+
+  function nodeLabel(index) {
+    return isJunction(index) ? "Junction" : pointLabel(points[index], index);
+  }
+
+  // Junctions only make sense for "shortest network": with a destination the
+  // tree is a length/trip trade-off the Steiner solver does not model.
+  function effectiveSteiner() {
+    return steinerOn && destination === -1 && typeof Steiner !== "undefined";
+  }
+
   function latLngsFor(edge) {
-    var a = points[edge.a];
-    var b = points[edge.b];
+    var a = nodeAt(edge.a);
+    var b = nodeAt(edge.b);
     if (result.mode !== "rectilinear") {
       return [[a.y, a.x], [b.y, b.x]];
     }
@@ -657,6 +714,45 @@ var NetworkTool = {};
       });
       linkPaths.push({ main: main, casing: casing });
     });
+    drawJunctions();
+  }
+
+  // Over the links, so a junction reads as the place they meet.
+  function drawJunctions() {
+    if (!result.junctions || !result.junctions.length) {
+      return;
+    }
+    result.junctions.forEach(function(junction, k) {
+      var marker = L.circleMarker([junction.y, junction.x], {
+        renderer: renderer,
+        radius: JUNCTION_RADIUS,
+        color: "#ffffff",
+        weight: 2,
+        fillColor: LINK_CASING,
+        fillOpacity: 1,
+      }).addTo(linkLayer);
+      marker.bindTooltip(junctionTooltipHtml(points.length + k), { sticky: true, className: "networkLinkTooltip" });
+      marker.on("mouseover", function() {
+        hoveringLink = true;
+        if (window.Tooltip) {
+          window.Tooltip.hide();
+        }
+      });
+      marker.on("mouseout", function() { hoveringLink = false; });
+    });
+  }
+
+  function junctionTooltipHtml(index) {
+    var junction = nodeAt(index);
+    var degree = 0;
+    result.edges.forEach(function(edge) {
+      if (edge.a === index || edge.b === index) {
+        degree++;
+      }
+    });
+    return '<div class="networkTooltipTitle">Junction ' + nodeName(index) + '</div>'
+      + '<div class="networkTooltipLeg">' + degree + ' links meet here — a splitter / merger, rail junction or pole</div>'
+      + '<div class="networkTooltipRow"><span>At</span>' + pointCoordinates(junction) + '</div>';
   }
 
   // Pointer over a link: brighten it and lift it above its neighbours, so the
@@ -773,6 +869,13 @@ var NetworkTool = {};
     appendOverflowRow(dom.pointList, points.length, "point");
 
     var hasDestination = destination >= 0 && destination < points.length;
+    // Junctions are a "shortest network" feature; with a destination the
+    // switch stays where the user left it but has no effect until it is gone.
+    dom.steiner.disabled = hasDestination;
+    dom.steinerRow.classList.toggle("is-disabled", hasDestination);
+    dom.steinerHint.textContent = hasDestination
+      ? "Not available while a destination is set — junctions only apply to the shortest network."
+      : "Branch anywhere, not just at your points (Steiner tree) — each junction is a splitter, merger or pole.";
     dom.destinationNone.style.display = hasDestination ? "none" : "block";
     dom.destinationName.style.display = hasDestination ? "flex" : "none";
     dom.destinationClear.style.display = hasDestination ? "block" : "none";
@@ -806,8 +909,8 @@ var NetworkTool = {};
   }
 
   function linkTooltipHtml(edge, index) {
-    var a = points[edge.a];
-    var b = points[edge.b];
+    var a = nodeAt(edge.a);
+    var b = nodeAt(edge.b);
     var lines = [
       '<div class="networkTooltipTitle">Link ' + (index + 1) + ' · ' + formatMeters(edge.len * METERS_PER_PIXEL) + '</div>',
     ];
@@ -820,10 +923,10 @@ var NetworkTool = {};
     // Endpoints carry their point number, not just their name: a dozen ore
     // nodes are all called the same thing, and the number is what ties the
     // link back to the point list and to a copied export.
-    lines.push('<div class="networkTooltipRow"><span>From</span>' + (edge.a + 1) + ' · '
-      + escapeHtml(pointLabel(a, edge.a)) + ' (' + pointCoordinates(a) + ')</div>');
-    lines.push('<div class="networkTooltipRow"><span>To</span>' + (edge.b + 1) + ' · '
-      + escapeHtml(pointLabel(b, edge.b)) + ' (' + pointCoordinates(b) + ')</div>');
+    lines.push('<div class="networkTooltipRow"><span>From</span>' + nodeName(edge.a) + ' · '
+      + escapeHtml(nodeLabel(edge.a)) + ' (' + pointCoordinates(a) + ')</div>');
+    lines.push('<div class="networkTooltipRow"><span>To</span>' + nodeName(edge.b) + ' · '
+      + escapeHtml(nodeLabel(edge.b)) + ' (' + pointCoordinates(b) + ')</div>');
     return lines.join("");
   }
 
@@ -843,6 +946,16 @@ var NetworkTool = {};
       + points.length.toLocaleString() + " points · "
       + (result.mode === "rectilinear" ? "X/Y only" : "straight")
       + " · solved in " + (result.ms < 1 ? "<1" : Math.round(result.ms)) + " ms"));
+    if (result.steiner) {
+      var saved = result.mstTotal > 0 ? 1 - result.total / result.mstTotal : 0;
+      var junctionCount = result.junctions.length;
+      dom.summary.appendChild(el("div", "networkSummarySaving",
+        junctionCount === 0
+          ? "No junction helps here — this is already the shortest tree found."
+          : junctionCount.toLocaleString() + (junctionCount === 1 ? " junction" : " junctions")
+            + " · " + (saved * 100).toFixed(1) + "% shorter than without ("
+            + formatMeters(result.mstTotal * METERS_PER_PIXEL) + ")"));
+    }
 
     // With a destination, the number being traded away is just as important
     // as the headline, so it gets its own line: what everyone's journeys add
@@ -878,7 +991,8 @@ var NetworkTool = {};
     var lines = [];
     var routed = result && result.destination >= 0 && result.paths;
     lines.push("Optimal network finder (EMST) — "
-      + (result && result.mode === "rectilinear" ? "X/Y only (rectilinear MST)" : "straight (Euclidean MST)"));
+      + (result && result.mode === "rectilinear" ? "X/Y only (rectilinear " : "straight (Euclidean ")
+      + (result && result.steiner ? "Steiner tree, with junctions)" : "MST)"));
     if (routed) {
       lines.push("Destination: " + pointLabel(points[result.destination], result.destination)
         + " (point " + (result.destination + 1) + ") — "
@@ -914,11 +1028,22 @@ var NetworkTool = {};
       // coordinates. Names alone are useless here: a network over sixteen
       // coal nodes is sixteen rows all reading "Coal Ore -> Coal Ore". The
       // leading # is the same link number its hover tooltip shows on the map.
+      if (result.junctions && result.junctions.length) {
+        // Junction ids (J1, J2...) are what the link table's From/To use.
+        lines.push("Junctions");
+        lines.push(["#", "X (m)", "Y (m)"].join("\t"));
+        result.junctions.forEach(function(junction, k) {
+          var at = mapPxToWorldMeters(junction.x, junction.y);
+          lines.push(["J" + (k + 1), Math.round(at[0]), Math.round(at[1])].join("\t"));
+        });
+        lines.push("");
+      }
       lines.push(["#", "From #", "To #", "Length (m)", "From X", "From Y", "To X", "To Y"].join("\t"));
       result.edges.forEach(function(edge, index) {
-        var from = mapPxToWorldMeters(points[edge.a].x, points[edge.a].y);
-        var to = mapPxToWorldMeters(points[edge.b].x, points[edge.b].y);
-        lines.push([index + 1, edge.a + 1, edge.b + 1, Math.round(edge.len * METERS_PER_PIXEL),
+        var fromNode = nodeAt(edge.a), toNode = nodeAt(edge.b);
+        var from = mapPxToWorldMeters(fromNode.x, fromNode.y);
+        var to = mapPxToWorldMeters(toNode.x, toNode.y);
+        lines.push([index + 1, nodeName(edge.a), nodeName(edge.b), Math.round(edge.len * METERS_PER_PIXEL),
           Math.round(from[0]), Math.round(from[1]),
           Math.round(to[0]), Math.round(to[1])].join("\t"));
       });

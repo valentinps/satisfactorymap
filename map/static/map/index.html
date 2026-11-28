@@ -687,6 +687,17 @@
     <button id="networkModeAxis" class="btn networkSegment" type="button">X / Y only</button>
   </div>
   <div id="networkModeHint">Shortest point-to-point network (Euclidean MST).</div>
+  <!-- Steiner junctions (steiner.js): lets the network branch at new points
+       of its own -- where a splitter/merger, rail junction or pole would go --
+       instead of only at the points below. Off by default: the plain tree is
+       exact, this is a (monotone) heuristic. -->
+  <label id="networkSteinerRow" class="networkSteinerRow">
+    <span class="toggleSwitch toggleSwitch-md"><input id="networkSteiner" type="checkbox"><span class="toggleSlider"></span></span>
+    <span class="networkSteinerText">
+      <span class="networkSteinerLabel">Add junctions <span class="networkSteinerTag">experimental</span></span>
+      <span id="networkSteinerHint" class="networkSteinerHint">Branch anywhere, not just at your points (Steiner tree) &mdash; each junction is a splitter, merger or pole.</span>
+    </span>
+  </label>
 
   <div class="kicker">Points <span id="networkPointCount">none yet</span></div>
   <div class="networkButtonRow">
@@ -786,6 +797,7 @@
 <script src="save_client.js"></script>
 <script src="editor.js"></script>
 <script src="emst.js"></script>
+<script src="steiner.js"></script>
 <script src="network.js"></script>
 <script src="measure.js"></script>
 <script src="tools.js"></script>
