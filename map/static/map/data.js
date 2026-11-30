@@ -176,6 +176,7 @@
     Altitude.build(payload);
     FindItem.build(payload);
     Progression.build(payload);
+    SiteFinder.build(payload);
     SelectionTool.reset();
     showGameSettings(payload.gameSettings);
     // Widen the pan limits if this save builds outside the vanilla map
@@ -248,6 +249,7 @@
     Altitude.clear();
     FindItem.build({});   // empty catalogs; also resets any search highlight state
     Progression.build({}); // no progression data
+    SiteFinder.build({});
     showGameSettings(null);
     MapApp.refreshMaxBounds(); // back to the vanilla pan limits
     clearSaveBtn.style.display = "none";

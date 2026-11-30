@@ -593,6 +593,90 @@
   </div>
 </div>
 
+<!-- Bottleneck finder (bottleneck_finder.js): every mixed-mark conveyor
+     line in the save, listed worst first and pinned on the map. Shares the
+     right tool dock with the other tool panels (panels.js moves it there). -->
+<div id="bottleneckFinderPanel" class="toolPanel" style="display:none">
+  <div class="toolPanelHeader">
+    <button id="bottleneckFinderPanelBack" class="btn btn-ghost btn-icon toolPanelBack" type="button" title="All tools" aria-label="Back to all tools">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+        <polyline points="15 6 9 12 15 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+    <span class="toolPanelHeaderIcon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <path d="M12 3.5 21.5 20h-19Z" fill="none" stroke="#ffb020" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M12 9.5v5" stroke="#ffb020" stroke-width="1.8" stroke-linecap="round"/>
+      <circle cx="12" cy="17.2" r="1.1" fill="#ffb020"/>
+    </svg></span>
+    <div class="toolPanelHeadings">
+      <span class="toolPanelTitle">Bottleneck finder</span>
+      <span class="toolPanelSubtitle">Slow belts and lifts holding lines back</span>
+    </div>
+    <button id="bottleneckFinderPanelClose" class="btn btn-ghost btn-icon" type="button" title="Close" aria-label="Close bottleneck finder">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+        <path d="M6 6 18 18M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    </button>
+  </div>
+  <div class="toolPanelBody">
+    <div id="bottleneckFinderNoSave" class="toolNote">Load a save to look for bottlenecks.</div>
+    <p class="toolHint">A belt line (between two splitters, mergers or machines) is listed when some of its belts or lifts are a lower mark than the rest &mdash; those cap the whole line. Pipes are not checked.</p>
+    <div id="bottleneckFinderStatus" class="toolStatus"></div>
+    <label id="bottleneckFinderPinsRow" class="bottleneckFinderPinsRow">
+      <input id="bottleneckFinderPins" type="checkbox" checked>
+      <span>Pin every slow segment on the map</span>
+    </label>
+    <div id="bottleneckFinderList" class="bottleneckFinderList" role="list"></div>
+  </div>
+</div>
+
+<!-- Resource site finder (site_finder.js): list resource rates, get the
+     places where nodes supplying all of them sit closest together. Shares
+     the right tool dock with the other tool panels. -->
+<div id="siteFinderPanel" class="toolPanel" style="display:none">
+  <div class="toolPanelHeader">
+    <button id="siteFinderPanelBack" class="btn btn-ghost btn-icon toolPanelBack" type="button" title="All tools" aria-label="Back to all tools">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+        <polyline points="15 6 9 12 15 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+    <span class="toolPanelHeaderIcon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <circle cx="12" cy="12" r="8.5" fill="none" stroke="#5ee08a" stroke-width="1.6" stroke-dasharray="3 2.4"/>
+      <circle cx="9" cy="10" r="1.9" fill="#5ee08a"/><circle cx="15" cy="9.5" r="1.9" fill="#5ee08a"/><circle cx="12.5" cy="15" r="1.9" fill="#5ee08a"/>
+    </svg></span>
+    <div class="toolPanelHeadings">
+      <span class="toolPanelTitle">Resource site finder</span>
+      <span class="toolPanelSubtitle">Where your inputs sit closest together</span>
+    </div>
+    <button id="siteFinderPanelClose" class="btn btn-ghost btn-icon" type="button" title="Close" aria-label="Close resource site finder">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+        <path d="M6 6 18 18M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    </button>
+  </div>
+  <div class="toolPanelBody">
+    <div class="kicker">Resources needed</div>
+    <div id="siteFinderRequests" class="siteFinderRequests"></div>
+    <button id="siteFinderAddBtn" class="btn btn-ghost btn-block" type="button">+ Add resource</button>
+    <details class="siteFinderSettings">
+      <summary>Extraction settings</summary>
+      <div class="fieldRow"><label for="siteFinderMiner">Miner</label>
+        <select id="siteFinderMiner" class="field"><option value="1">Mk.1</option><option value="2">Mk.2</option><option value="3">Mk.3</option></select></div>
+      <div class="fieldRow"><label for="siteFinderClock">Clock speed (%)</label>
+        <input id="siteFinderClock" class="field" type="number" min="1" max="250" step="1" value="250"></div>
+      <div class="fieldRow"><label for="siteFinderBelt">Belt limit</label>
+        <select id="siteFinderBelt" class="field"><option value="1">Mk.1 &middot; 60</option><option value="2">Mk.2 &middot; 120</option><option value="3">Mk.3 &middot; 270</option><option value="4">Mk.4 &middot; 480</option><option value="5">Mk.5 &middot; 780</option><option value="6">Mk.6 &middot; 1200</option></select></div>
+      <div class="fieldRow"><label for="siteFinderPipe">Pipe limit</label>
+        <select id="siteFinderPipe" class="field"><option value="1">Mk.1 &middot; 300</option><option value="2">Mk.2 &middot; 600</option></select></div>
+      <label id="siteFinderSkipMinedRow" class="siteFinderCheckRow"><input id="siteFinderSkipMined" type="checkbox" checked> <span>Skip nodes already being mined</span></label>
+      <p class="toolHint">Defaults are the best miner, belt and pipe your save has unlocked, fully overclocked. Each node feeds its own belt or pipe, so its output is capped by the limit above. Water is not included yet.</p>
+    </details>
+    <button id="siteFinderFindBtn" class="btn btn-primary btn-block" type="button">Find sites</button>
+    <div id="siteFinderStatus" class="toolStatus"></div>
+    <div id="siteFinderResults" class="siteFinderResults"></div>
+  </div>
+</div>
+
 <!-- Measure (measure.js): draw a line, circle, rectangle or freehand shape on
      the map and read its length / area. Shares the right tool dock with the
      other tool panels (panels.js moves it there). Each shape button's icon is
@@ -800,6 +884,8 @@
 <script src="steiner.js"></script>
 <script src="network.js"></script>
 <script src="measure.js"></script>
+<script src="bottleneck_finder.js"></script>
+<script src="site_finder.js"></script>
 <script src="tools.js"></script>
 <script src="data.js"></script>
 </body>

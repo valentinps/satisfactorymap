@@ -1848,6 +1848,9 @@ var Filters = {};
     if (window.Bottleneck) {
       Bottleneck.clear();
     }
+    if (window.BottleneckFinder) {
+      BottleneckFinder.reset(); // Its scan described the save being replaced.
+    }
     var navList = document.getElementById("categoryNavColumn");
     var detailPane = document.getElementById("categoryDetailPane");
     navList.innerHTML = "";
@@ -1918,6 +1921,9 @@ var Filters = {};
   Filters.clear = function() {
     if (window.Bottleneck) {
       Bottleneck.clear(); // See Filters.build -- also hands back a widened altitude window.
+    }
+    if (window.BottleneckFinder) {
+      BottleneckFinder.reset();
     }
     document.getElementById("categoryNavColumn").innerHTML = "";
     document.getElementById("categoryDetailPane").innerHTML = "";

@@ -5,6 +5,7 @@
 //        Uint8Array of the no-save payload JSON; needs no session)
 //        {id, op: "describeInstance", name}
 //        {id, op: "findItem", item}
+//        {id, op: "conveyorBottlenecks"}
 //        {id, op: "buildingInfo", types: [..]}
 //        {id, op: "vehicleInfo", types: [..]}
 //        {id, op: "trainInfo"}
@@ -195,6 +196,7 @@ self.onmessage = async (event) => {
          }
          case "describeInstance": raw = session.describe_instance(msg.name); break;
          case "findItem": raw = session.find_item(msg.item); break;
+         case "conveyorBottlenecks": raw = session.conveyor_bottlenecks(); break;
          case "buildingInfo": raw = session.building_info(msg.types); break;
          case "vehicleInfo": raw = session.vehicle_info(msg.types); break;
          case "trainInfo": raw = session.train_info(); break;

@@ -178,6 +178,10 @@ impl AppSession {
         Ok(mapdata::queries::find_item_locations(self.store()?, self.index()?, item).to_string())
     }
 
+    pub fn conveyor_bottlenecks(&self) -> Result<String, String> {
+        Ok(mapdata::queries::conveyor_bottlenecks(self.store()?, self.index()?).to_string())
+    }
+
     pub fn building_info(&self, types: &[String]) -> Result<String, String> {
         Ok(mapdata::queries::collect_building_info(self.store()?, self.index()?, types).to_string())
     }

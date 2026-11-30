@@ -361,26 +361,48 @@ pub fn flow_bottleneck(
     result.insert("limitPerMinute".into(), Value::from(slowest_rate));
     result.insert("fastestPerMinute".into(), Value::from(fastest_rate));
     result.insert("limitingSegmentCount".into(), Value::from(limiting_segments.len() as i64));
+    let segment_json = |r: &Ranked| -> Value {
+        let position = [r.actor.position[0] as f64, r.actor.position[1] as f64, r.actor.position[2] as f64];
+        let [px, py] = project_xy(position[0], position[1]);
+        json!({
+            "instanceName": props::lossy(r.instance_name),
+            "label": readable_label(&r.type_path),
+            "position": [jnum(px), jnum(py), jnum(world_z_to_meters(position[2]))],
+            "worldPosition": [jnum(position[0]), jnum(position[1])],
+        })
+    };
     result.insert(
         "limitingSegments".into(),
         Value::Array(
-            limiting_segments
-                .iter()
-                .take(BOTTLENECK_SEGMENT_LIMIT)
-                .map(|r| {
-                    let position =
-                        [r.actor.position[0] as f64, r.actor.position[1] as f64, r.actor.position[2] as f64];
-                    let [px, py] = project_xy(position[0], position[1]);
-                    json!({
-                        "instanceName": props::lossy(r.instance_name),
-                        "label": readable_label(&r.type_path),
-                        "position": [jnum(px), jnum(py), jnum(world_z_to_meters(position[2]))],
-                        "worldPosition": [jnum(position[0]), jnum(position[1])],
-                    })
-                })
-                .collect(),
+            limiting_segments.iter().take(BOTTLENECK_SEGMENT_LIMIT).map(|r| segment_json(r)).collect(),
         ),
     );
+    // Consecutive limiting segments grouped into runs, in member order (a
+    // conveyor chain lists its belts end to end), so the map can drop ONE
+    // marker per slow stretch instead of one per segment -- a line that is
+    // 99 Mk.1 segments and one Mk.5 is one problem, not 99. Each run carries
+    // its middle segment as the marker's anchor. Pipe members come from a
+    // graph walk, so their runs follow walk order rather than strict
+    // adjacency -- still never more markers than limiting segments.
+    let mut runs: Vec<Value> = Vec::new();
+    let mut i = 0;
+    while i < ranked_segments.len() {
+        if ranked_segments[i].rate != slowest_rate {
+            i += 1;
+            continue;
+        }
+        let start = i;
+        while i < ranked_segments.len() && ranked_segments[i].rate == slowest_rate {
+            i += 1;
+        }
+        let run = &ranked_segments[start..i];
+        runs.push(json!({
+            "count": run.len() as i64,
+            "anchor": segment_json(&run[run.len() / 2]),
+            "instanceNames": run.iter().map(|r| Value::String(props::lossy(r.instance_name))).collect::<Vec<_>>(),
+        }));
+    }
+    result.insert("limitingRuns".into(), Value::Array(runs));
     // Every rated member of the line/network, limiting or not, so the map can
     // light up the WHOLE run rather than just the slow bits of it -- a lone
     // warning pin says "something here is slow" without ever showing which
@@ -434,6 +456,49 @@ pub fn conveyor_chain_bottleneck(
         "line",
         "items/min",
     )
+}
+
+/// Every mixed-mark conveyor line in the save (the Bottleneck finder tool):
+/// conveyor_chain_bottleneck over each FGConveyorChainActor, so a listed line
+/// is exactly what the belt tooltip's warning would report for any of its
+/// segments. Belts and lifts only -- pipes are deliberately left out. Chains
+/// end at splitters/mergers/machines, so a slow belt is only judged against
+/// the belts it shares a run with (same scoping as the tooltip).
+///
+/// Sorted worst first: by throughput lost (fastest - limit), then by how many
+/// segments hold the line back. Each entry is the flow_bottleneck object plus
+/// "segmentCount" (rated members in the run).
+pub fn conveyor_bottlenecks(store: &SaveStore, index: &MapIndex) -> Value {
+    let data: &[u8] = &store.data;
+    let mut chain_count = 0usize;
+    let mut found: Vec<(i64, i64, Value)> = Vec::new();
+    for (li, level) in store.levels.iter().enumerate() {
+        for (oi, header) in level.headers.iter().enumerate() {
+            let Header::Actor(actor) = header else { continue };
+            let type_path = actor.type_path.bytes(data);
+            if !crate::object::CONVEYOR_CHAINS.iter().any(|c| c.as_bytes() == type_path) {
+                continue;
+            }
+            let Ok(object) = store.parse_object_at(li, oi) else { continue };
+            chain_count += 1;
+            let Some(mut bottleneck) =
+                conveyor_chain_bottleneck(store, index, &object.actor_specific, None)
+            else {
+                continue;
+            };
+            let lost = bottleneck["fastestPerMinute"].as_i64().unwrap_or(0)
+                - bottleneck["limitPerMinute"].as_i64().unwrap_or(0);
+            let limiting = bottleneck["limitingSegmentCount"].as_i64().unwrap_or(0);
+            let segment_count = bottleneck["allSegments"].as_array().map_or(0, Vec::len);
+            bottleneck["segmentCount"] = Value::from(segment_count as i64);
+            found.push((lost, limiting, bottleneck));
+        }
+    }
+    found.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)));
+    json!({
+        "chainCount": chain_count,
+        "bottlenecks": found.into_iter().map(|(_, _, v)| v).collect::<Vec<Value>>(),
+    })
 }
 
 /// Rated members of the hovered segment's pipe LINE (not the whole

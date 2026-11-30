@@ -261,6 +261,8 @@ const SaveClient = (() => {
             return invoke("describe_instance", { name: msg.name }).then(JSON.parse);
          case "findItem":
             return invoke("find_item", { item: msg.item }).then(JSON.parse);
+         case "conveyorBottlenecks":
+            return invoke("conveyor_bottlenecks").then(JSON.parse);
          case "buildingInfo":
             return invoke("building_info", { types: msg.types }).then(JSON.parse);
          case "vehicleInfo":
@@ -437,6 +439,9 @@ const SaveClient = (() => {
       },
       findItem(item) {
          return request({ op: "findItem", item });
+      },
+      conveyorBottlenecks() {
+         return request({ op: "conveyorBottlenecks" });
       },
       buildingInfo(types) {
          return request({ op: "buildingInfo", types });
