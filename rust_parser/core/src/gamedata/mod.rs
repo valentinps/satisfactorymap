@@ -113,6 +113,34 @@ pub struct Caves {
     pub caves: Vec<Cave>,
 }
 
+/// water.json: one connected body of pumpable water -- a lake, river or
+/// stretch of ocean a Water Extractor accepts -- traced from the game's water
+/// volumes, the landscape heightfield and the map render (see
+/// game_data/extractors/extract_water.py). Static world geometry.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WaterBody {
+    pub id: String,
+    /// "ocean" or "lake" (rivers included).
+    pub kind: String,
+    /// Water surface altitude, world cm.
+    pub surface_z: f64,
+    pub area_m2: f64,
+    /// [minX, minY, maxX, maxY] in world cm.
+    #[allow(dead_code)]
+    pub bbox: [f64; 4],
+    /// Flat [x0, y0, x1, y1, ...] loops in world cm, first point NOT repeated.
+    /// The first is the outer boundary; the rest are holes (islands, or the
+    /// coastline for the ocean).
+    pub rings: Vec<Vec<f64>>,
+}
+
+/// Empty when the build had no water.json (see build.rs).
+#[derive(Deserialize)]
+pub struct Water {
+    pub bodies: Vec<WaterBody>,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TypePaths {
@@ -136,6 +164,7 @@ pub struct GameData {
     pub type_paths: TypePaths,
     pub world_bounds: WorldBounds,
     pub caves: Caves,
+    pub water: Water,
 
     // -- game_data/generated/docs/ + game_data/curated/ --
     // Kept as ordered JSON maps: consumers pick the fields they need, and
@@ -183,6 +212,7 @@ pub fn get() -> &'static GameData {
         type_paths: parse("typePaths.json", embed!("curated/typePaths.json")),
         world_bounds: parse("worldBounds.json", embed!("generated/world/worldBounds.json")),
         caves: parse("caves.json", embed!("generated/world/caves.json")),
+        water: parse("water.json", include_str!(concat!(env!("OUT_DIR"), "/water.json"))),
         building_categories: parse(
             "buildingCategories.json",
             embed!("generated/docs/buildingCategories.json"),

@@ -2,6 +2,11 @@
 # the tile-pyramid cut in tools/build_site.py (buildTiles). Needed for a full
 # `py tools/build_site.py`; not needed at runtime -- the app is a static site.
 Pillow>=10,<12
+# numpy + scipy: offline game-data extraction only (extract_water.py rasters
+# the water volumes against the landscape heightfield). Not needed to build
+# or run the site.
+numpy>=1.24
+scipy>=1.10
 # Playwright: browser-driven tooling only (tools/benchmark.py,
 # tools/e2e_editor.py). Install its browser with `playwright install chromium`
 # or use the system Chrome channel. Not needed to build or run the site.

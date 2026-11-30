@@ -28,6 +28,25 @@ fn main() {
         }
     }
 
+    // water.json (game_data/extractors/extract_water.py) is OPTIONAL: it needs
+    // the landscape heightmap dump on top of the FModel export, and game_data
+    // archives published before it don't carry it. Copied into OUT_DIR so
+    // gamedata/mod.rs can always include_str! something; a missing file
+    // becomes an empty body list, and the payload then falls back to the
+    // old single "water limit" ring (see collect_map_limits).
+    let water_src = game_data.join("generated/world/water.json");
+    println!("cargo:rerun-if-changed={}", water_src.display());
+    let water_out = Path::new(&std::env::var("OUT_DIR").unwrap()).join("water.json");
+    if water_src.exists() {
+        std::fs::copy(&water_src, &water_out).expect("copy water.json");
+    } else {
+        println!(
+            "cargo:warning=game_data/generated/world/water.json missing -- the Water layer \
+             falls back to the water-limit ring (run game_data/extractors/extract_water.py)"
+        );
+        std::fs::write(&water_out, r#"{"cellCm":400,"bodies":[]}"#).unwrap();
+    }
+
     let icons_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../map/static/map/icons/items");
     println!("cargo:rerun-if-changed={}", icons_dir.display());
 
