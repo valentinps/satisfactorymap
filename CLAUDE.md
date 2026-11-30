@@ -1,0 +1,56 @@
+# CLAUDE.md
+
+Notes for working in this repo. Launching and testing the app is covered by
+the `/verify` skill (`.claude/skills/verify`).
+
+## Deploys
+
+Pushing to `main` deploys straight to Cloudflare Pages. Work on a branch and
+merge into `main` only when asked. Experimental branches are merged with
+`--no-ff`.
+
+## Game data archive
+
+Nothing under `game_data/generated/` is committed. CI and `build.sh` download
+a published `game-data-vN` release instead. When a generated file is added or
+changed:
+
+1. Pack the archive: `py game_data/package_game_data.py pack <zip>`.
+2. Publish it as a new `game-data-vN` release. **Never mark it Latest**: the
+   Tauri desktop app auto-updates from the Latest release. Mark it as a
+   pre-release, or create it with `--latest=false`.
+3. Point both jobs in `.github/workflows/ci.yml` and `build.sh` at the new
+   URL, and update `GAME_DATA_SHA256` in `build.sh`.
+4. Also bump `key: game-data-vN` in both of CI's cache steps. Otherwise a
+   cache hit keeps restoring the old data and silently skips the new
+   archive.
+
+Make new generated files optional at build time, the way `core/build.rs`
+handles `world/water.json`: copy the file into `OUT_DIR` if it exists, and
+write an empty fallback if it doesn't. Then builds against an older archive
+still compile.
+
+## Adding a save query
+
+A new query over the loaded save has to be wired through every layer:
+
+- `rust_parser/core/src/mapdata/queries.rs`: the query itself
+- `rust_parser/wasm/src/lib.rs`: the browser session method
+- `rust_parser/tauri/src/session.rs` and `main.rs`: the desktop command,
+  including the `generate_handler!` list
+- `map/static/map/worker.js`: the op switch, and the protocol comment at the
+  top
+- `map/static/map/save_client.js`: the Tauri `invoke` switch and the public
+  `request` API
+
+## Adding a tool panel
+
+- Add a body-level panel in `index.html` (copy an existing `toolPanel`).
+- Add its id to the pre-adopt list in `panels.js`.
+- Add a row to `TOOLS` in `tools.js`, and an entry to `TOOL_ENTRIES` in
+  `finditem.js` for the search bar.
+- Tool scripts load before `tools.js`, so look up `Tools` at click time
+  (`function() { Tools.openLauncher(); }`), not at load time.
+- Register a teardown with `Panels.registerTool` so map overlays go away when
+  the panel leaves the dock. If the panel caches per-save results, reset them
+  from `Filters.build` / `Filters.clear`.
