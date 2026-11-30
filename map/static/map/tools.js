@@ -59,6 +59,30 @@ var Tools = {};
       },
     },
     {
+      id: "bottlenecks",
+      label: "Bottleneck finder",
+      description: "Every belt line slowed down by a lower-mark belt or lift, pinned on the map.",
+      needsSave: true,
+      icon: function() { return headerIcon("bottleneckFinderPanel", ".toolPanelHeaderIcon svg"); },
+      open: function() {
+        if (window.BottleneckFinder) {
+          BottleneckFinder.open();
+        }
+      },
+    },
+    {
+      id: "sites",
+      label: "Resource site finder",
+      description: "List the resources a factory needs and find where their nodes sit closest together.",
+      needsSave: false,
+      icon: function() { return headerIcon("siteFinderPanel", ".toolPanelHeaderIcon svg"); },
+      open: function() {
+        if (window.SiteFinder) {
+          SiteFinder.open();
+        }
+      },
+    },
+    {
       id: "measure",
       label: "Measure",
       description: "Draw a line, circle, rectangle or freehand shape to read its length and area.",
@@ -108,7 +132,7 @@ var Tools = {};
     Panels.openTool(toolsPanel);
   };
 
-  // Open one tool by id ("copyPaste", "network", "measure") -- the search bar's entry.
+  // Open one tool by id ("copyPaste", "network", "bottlenecks", "sites", "measure") -- the search bar's entry.
   Tools.open = function(id) {
     for (var i = 0; i < TOOLS.length; i++) {
       if (TOOLS[i].id === id) {

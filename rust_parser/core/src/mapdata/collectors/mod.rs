@@ -31,6 +31,7 @@ pub fn registry() -> Vec<(&'static str, Collector)> {
         ("spawners", simple::collect_spawners),
         ("mapLimits", simple::collect_map_limits),
         ("caves", simple::collect_caves),
+        ("water", simple::collect_water),
         ("hub", simple::collect_hub),
         ("gameSettings", simple::collect_game_settings),
         ("vehicles", simple::collect_vehicles),
@@ -46,7 +47,7 @@ pub fn registry() -> Vec<(&'static str, Collector)> {
 
 /// _payloadSteps key order -- payload keys must appear in this order
 /// regardless of which subset is requested.
-pub const STEP_ORDER: [&str; 20] = [
+pub const STEP_ORDER: [&str; 21] = [
     "buildingCategories",
     "resourceNodes",
     "collectables",
@@ -56,6 +57,7 @@ pub const STEP_ORDER: [&str; 20] = [
     "spawners",
     "mapLimits",
     "caves",
+    "water",
     "vehicles",
     "trains",
     "droppedItems",

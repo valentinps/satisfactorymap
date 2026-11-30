@@ -676,6 +676,15 @@ pub fn collect_progression(scan: &SaveScan) -> Value {
         }));
     }
 
+    // No schematic manager == no save loaded (the static no-save payload):
+    // there is no progression to read, so the client falls back to "every
+    // tier unlocked".
+    let extraction = if schematic_manager.is_some() {
+        extraction_unlocks(&purchased)
+    } else {
+        Value::Null
+    };
+
     json!({
         "mamTrees": mam_trees,
         "alternateRecipes": alternate_recipes,
@@ -683,6 +692,37 @@ pub fn collect_progression(scan: &SaveScan) -> Value {
         "couponsSpent": coupons_spent,
         "hubTiers": hub_tiers,
         "spaceElevator": collect_space_elevator_state(scan),
+        "extraction": extraction,
+    })
+}
+
+/// What the save can build to extract resources -- the Resource site finder
+/// tool's defaults (highest miner, belt and pipe marks, and whether oil
+/// extractors / resource wells are available). Read off the recipes the
+/// purchased schematics unlock, so whichever milestone (or MAM node, or shop
+/// purchase) grants a recipe counts, without hard-coding schematic names.
+fn extraction_unlocks(purchased: &HashSet<&[u8]>) -> Value {
+    let mut recipes: HashSet<&str> = HashSet::new();
+    for (class_name, entry) in &gamedata::get().schematics {
+        if !purchased.contains(class_name.as_bytes()) {
+            continue;
+        }
+        if let Some(list) = entry.get("unlockRecipes").and_then(Value::as_array) {
+            recipes.extend(list.iter().filter_map(Value::as_str));
+        }
+    }
+    let highest = |names: &[(&str, i64)]| -> i64 {
+        names.iter().filter(|(r, _)| recipes.contains(r)).map(|(_, mk)| *mk).max().unwrap_or(0)
+    };
+    json!({
+        "minerMk": highest(&[("Recipe_MinerMk1_C", 1), ("Recipe_MinerMk2_C", 2), ("Recipe_MinerMk3_C", 3)]),
+        "beltMk": highest(&[
+            ("Recipe_ConveyorBeltMk1_C", 1), ("Recipe_ConveyorBeltMk2_C", 2), ("Recipe_ConveyorBeltMk3_C", 3),
+            ("Recipe_ConveyorBeltMk4_C", 4), ("Recipe_ConveyorBeltMk5_C", 5), ("Recipe_ConveyorBeltMk6_C", 6),
+        ]),
+        "pipeMk": highest(&[("Recipe_Pipeline_C", 1), ("Recipe_PipelineMK2_C", 2)]),
+        "oilExtractor": recipes.contains("Recipe_OilPump_C"),
+        "resourceWell": recipes.contains("Recipe_FrackingSmasher_C"),
     })
 }
 

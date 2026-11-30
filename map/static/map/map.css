@@ -3077,6 +3077,240 @@ button:focus-visible, select:focus-visible, input[type="checkbox"]:focus-visible
   margin-bottom: 0;
 }
 
+/* ---- Bottleneck finder (bottleneck_finder.js) ----------------------------- */
+.bottleneckFinderPinsRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.bottleneckFinderList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bottleneckFinderList:empty {
+  display: none;
+}
+
+.bottleneckFinderRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+
+.bottleneckFinderRow:hover {
+  background: var(--raised-hover);
+  border-color: var(--border-hover);
+}
+
+.bottleneckFinderRow.is-active {
+  border-color: var(--warn);
+  background: rgba(255, 176, 32, 0.1);
+}
+
+.bottleneckFinderRate {
+  flex: none;
+  min-width: 52px;
+  font-weight: 700;
+  color: var(--warn);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.bottleneckFinderRate small {
+  display: block;
+  font-size: var(--fs-2xs);
+  font-weight: 400;
+  color: var(--faint);
+}
+
+.bottleneckFinderText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.bottleneckFinderLabel {
+  font-weight: 600;
+  color: var(--text-bright);
+}
+
+.bottleneckFinderDetail {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+/* ---- Resource site finder (site_finder.js) -------------------------------- */
+
+.siteFinderRequests {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.siteFinderRequests:empty {
+  display: none;
+}
+
+.siteFinderRequest {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.siteFinderAmount {
+  flex: none;
+  width: 78px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.siteFinderUnit {
+  flex: none;
+  width: 44px;
+  font-size: var(--fs-xs);
+  color: var(--faint);
+}
+
+.siteFinderResource {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.siteFinderSettings {
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: 6px 10px;
+}
+
+.siteFinderSettings > summary {
+  cursor: pointer;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.siteFinderSettings[open] > summary {
+  margin-bottom: var(--sp-2);
+}
+
+.siteFinderCheckRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: var(--sp-2);
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.siteFinderResults {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.siteFinderResults:empty {
+  display: none;
+}
+
+.siteFinderSite {
+  --site-color: #5ee08a;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  padding: 8px 10px;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--site-color);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+
+.siteFinderSite:hover {
+  background: var(--raised-hover);
+}
+
+.siteFinderSite.is-active {
+  border-color: var(--site-color);
+  border-left-width: 3px;
+}
+
+.siteFinderSiteHead {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.siteFinderSiteIndex {
+  font-weight: 700;
+  color: var(--site-color);
+}
+
+.siteFinderSiteRadius {
+  flex: 1;
+  font-weight: 700;
+  color: var(--text-bright);
+  font-variant-numeric: tabular-nums;
+}
+
+.siteFinderSiteNodes {
+  font-size: var(--fs-xs);
+  color: var(--faint);
+}
+
+.siteFinderSiteLine {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--fs-xs);
+}
+
+.siteFinderSiteRes {
+  color: var(--muted);
+}
+
+.siteFinderSiteAmt {
+  color: var(--text);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Permanent Leaflet tooltips on the picked nodes. */
+.leaflet-tooltip.siteFinderNodeLabel {
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #e9f6ee;
+  background: rgba(14, 20, 26, 0.86);
+  border: 1px solid rgba(94, 224, 138, 0.5);
+  border-radius: 4px;
+  box-shadow: none;
+}
+
+.leaflet-tooltip.siteFinderNodeLabel::before {
+  display: none;
+}
+
 /* ---- Measure (measure.js) ------------------------------------------------ */
 
 #measurePanel .kicker {

@@ -133,59 +133,70 @@ fn collect_spline_path_groups(
     Value::Array(out.into_iter().map(|(_, v)| v).collect())
 }
 
-/// collectPowerLines: straight source->destination pairs from
-/// mWireInstances' "Locations" entries.
+/// collectPowerLines: every cable of every wire, straight between the
+/// world-space attach points in mWireInstances' "Locations" entries.
 fn collect_power_lines(scan: &SaveScan) -> Value {
     let data = scan.data();
     let power_line_paths: Vec<&str> =
         gamedata::get().type_paths.power_line.iter().map(String::as_str).collect();
     let mut polylines: Vec<Value> = Vec::new();
     let mut ids: Vec<Value> = Vec::new();
-    for (actor_slot, object_slot) in scan.actors_of_type(&power_line_paths) {
+    for (_actor_slot, object_slot) in scan.actors_of_type(&power_line_paths) {
         let Some(object_slot) = object_slot else { continue };
         let Some(object) = scan.parse_object(object_slot) else { continue };
-        let actor = scan.actor(actor_slot);
-        // wireInstances[0][0]: the FIRST array entry's inner props, scanned
-        // for every "Locations" (name, Vector) pair.
+        // mWireInstances: one entry per physical cable, each carrying its two
+        // world-space attach points as "Locations" [start, end]. Pole wires
+        // have one cable; tower<->tower and platform<->tower wires have TWO
+        // (one per side of the tower head). The wire actor's own position is
+        // NOT an attach point -- for tower wires it sits at the centre top of
+        // one tower -- so it never enters the geometry.
         let Some(entries) = props::array_structs(&object.properties, data, b"mWireInstances")
         else {
             continue;
         };
-        let Some(first) = entries.first() else { continue };
-        let mut locations: Vec<[f64; 3]> = Vec::new();
-        for prop in &first.props {
-            if prop.name.wide || prop.name.bytes(data) != b"Locations" {
-                continue;
-            }
-            let PropertyValue::Struct(StructValue::Vector(destination)) = &prop.value else {
-                continue;
-            };
-            locations.push(*destination);
-        }
-        if locations.is_empty() {
+        let cables: Vec<([f64; 3], [f64; 3])> = entries
+            .iter()
+            .filter_map(|entry| {
+                let mut locations = entry.props.iter().filter_map(|prop| {
+                    if prop.name.wide || prop.name.bytes(data) != b"Locations" {
+                        return None;
+                    }
+                    match &prop.value {
+                        PropertyValue::Struct(StructValue::Vector(v)) => Some(*v),
+                        _ => None,
+                    }
+                });
+                Some((locations.next()?, locations.next()?))
+            })
+            .collect();
+        if cables.is_empty() {
             continue;
         }
-        // ONE polyline per wire, threaded through the actor position:
-        // [loc0, actor, loc1] for the normal two-endpoint wire -- identical
-        // segments to the old one-polyline-per-endpoint output, which made
-        // the sidebar count read ~2x the number of wires. Endpoints beyond
-        // the second (never seen in practice) thread back through the actor
-        // so every drawn segment still has the actor at one end.
-        let src = [actor.position[0] as f64, actor.position[1] as f64, actor.position[2] as f64];
-        let mut flat: Vec<Value> = Vec::new();
-        let push_point = |flat: &mut Vec<Value>, p: &[f64; 3]| {
+        // ONE polyline per wire (the sidebar count, selection and hit-test
+        // all index polylines, so a wire must stay a single entry). One cable
+        // is [start, end]. Two cables become a closed loop
+        // start0 -> end0 -> end1 -> start1 -> start0: both cables, joined by
+        // the ~12 m tower-head crossarm at each end. More cables (never seen)
+        // chain on, alternating direction, without closing.
+        let mut points: Vec<[f64; 3]> = vec![cables[0].0, cables[0].1];
+        for (i, (start, end)) in cables.iter().enumerate().skip(1) {
+            if i % 2 == 1 {
+                points.push(*end);
+                points.push(*start);
+            } else {
+                points.push(*start);
+                points.push(*end);
+            }
+        }
+        if cables.len() == 2 {
+            points.push(cables[0].0);
+        }
+        let mut flat: Vec<Value> = Vec::with_capacity(points.len() * 3);
+        for p in &points {
             let [x, y] = project_xy(p[0], p[1]);
             flat.push(jnum(x));
             flat.push(jnum(y));
             flat.push(jnum(world_z_to_meters(p[2])));
-        };
-        push_point(&mut flat, &locations[0]);
-        for location in &locations[1..] {
-            push_point(&mut flat, &src);
-            push_point(&mut flat, location);
-        }
-        if locations.len() == 1 {
-            push_point(&mut flat, &src);
         }
         polylines.push(Value::Array(flat));
         ids.push(Value::String(props::lossy(

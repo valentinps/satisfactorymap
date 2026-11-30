@@ -216,6 +216,13 @@ fn map_limits_value() -> Value {
     }
     push_ring("worldPerimeter", "World border", &perimeter.polygon, detail);
 
+    // The single outer "water limit" ring is the fallback for builds without
+    // water.json (see core/build.rs); with it, the payload's own "water"
+    // layer (collect_water) draws every body instead and this ring would only
+    // repeat the ocean's outer edge.
+    if !gamedata::get().water.bodies.is_empty() {
+        return json!({"polylines": polylines, "ids": ids, "kinds": kinds, "labels": labels, "rows": rows});
+    }
     let water = &bounds.water;
     let mut detail = vec![json!(["Outside it", "No swimmable water"])];
     if let Some(ocean) = water.visual_ocean_bbox {
@@ -241,8 +248,13 @@ mod map_limit_tests {
         let polylines = limits["polylines"].as_array().unwrap();
         let kinds: Vec<&str> =
             limits["kinds"].as_array().unwrap().iter().map(|i| i.as_str().unwrap()).collect();
-        assert_eq!(kinds, ["worldPerimeter", "waterLimit"]);
-        assert_eq!(polylines.len(), 2);
+        // The water-limit ring only appears when there is no water.json.
+        if gamedata::get().water.bodies.is_empty() {
+            assert_eq!(kinds, ["worldPerimeter", "waterLimit"]);
+        } else {
+            assert_eq!(kinds, ["worldPerimeter"]);
+        }
+        assert_eq!(polylines.len(), kinds.len());
         // Every id must survive the payload's id-slimming mirror untouched,
         // which is exactly what the ':' buys (see the collector).
         for id in limits["ids"].as_array().unwrap() {
@@ -322,6 +334,94 @@ fn caves_value() -> Value {
         "areas": areas,
         "depths": depths,
     })
+}
+
+/// Pumpable water -- static world data (the embedded water.json, see
+/// game_data/extractors/extract_water.py): every lake, river and stretch of
+/// ocean a Water Extractor accepts, the same for every save.
+///
+/// Same shape as collect_caves: one entry per outline ring (a body's outer
+/// boundary, then its holes -- islands, or the coastline for the ocean), all
+/// closed loops in map pixels with the water surface altitude as z, plus the
+/// parallel arrays the tooltip reads. Lakes are numbered by size (water.json
+/// order), so every label is unique and stable across loads. Empty arrays
+/// when the build had no water.json.
+pub fn collect_water(_scan: &SaveScan) -> Value {
+    water_value()
+}
+
+fn water_value() -> Value {
+    let mut polylines: Vec<Value> = Vec::new();
+    let mut ids: Vec<Value> = Vec::new();
+    let mut labels: Vec<Value> = Vec::new();
+    let mut kinds: Vec<Value> = Vec::new();
+    let mut areas: Vec<Value> = Vec::new();
+    let mut surfaces: Vec<Value> = Vec::new();
+    let mut lake_number = 0;
+    let mut ocean_number = 0;
+    for body in &gamedata::get().water.bodies {
+        let label = if body.kind == "ocean" {
+            ocean_number += 1;
+            if ocean_number == 1 { "Ocean".to_string() } else { format!("Ocean {ocean_number}") }
+        } else {
+            lake_number += 1;
+            format!("Lake or river {lake_number}")
+        };
+        let surface_m = world_z_to_meters(body.surface_z);
+        for (ring_index, ring) in body.rings.iter().enumerate() {
+            let mut points: Vec<Value> = Vec::with_capacity(ring.len() / 2 * 3 + 3);
+            for pair in ring.chunks_exact(2) {
+                let [px, py] = project_xy(pair[0], pair[1]);
+                points.push(jnum(px));
+                points.push(jnum(py));
+                points.push(jnum(surface_m));
+            }
+            if points.len() < 9 {
+                continue; // fewer than three vertices: not a ring
+            }
+            // Close the loop: the line renderer draws an open polyline.
+            let first = [points[0].clone(), points[1].clone(), points[2].clone()];
+            points.extend(first);
+            polylines.push(Value::Array(points));
+            ids.push(Value::String(format!("{}#{}", body.id, ring_index)));
+            labels.push(Value::String(label.clone()));
+            kinds.push(Value::String(body.kind.clone()));
+            areas.push(jnum(body.area_m2));
+            surfaces.push(jnum(surface_m));
+        }
+    }
+    json!({
+        "polylines": polylines,
+        "ids": ids,
+        "labels": labels,
+        "kinds": kinds,
+        "areas": areas,
+        "surfaces": surfaces,
+    })
+}
+
+#[cfg(test)]
+mod water_tests {
+    use super::*;
+
+    #[test]
+    fn every_water_ring_is_a_closed_loop_with_parallel_tooltip_arrays() {
+        let water = water_value();
+        let polylines = water["polylines"].as_array().unwrap();
+        let bodies = &gamedata::get().water.bodies;
+        assert!(polylines.len() >= bodies.len());
+        for key in ["ids", "labels", "kinds", "areas", "surfaces"] {
+            assert_eq!(water[key].as_array().unwrap().len(), polylines.len(), "{key}");
+        }
+        for ring in polylines {
+            let points = ring.as_array().unwrap();
+            assert!(points.len() >= 12 && points.len() % 3 == 0, "ring of {} values", points.len());
+            assert_eq!(&points[0..3], &points[points.len() - 3..], "ring not closed");
+        }
+        if !bodies.is_empty() {
+            assert!(bodies.iter().any(|b| b.kind == "ocean"), "no ocean body");
+        }
+    }
 }
 
 #[cfg(test)]

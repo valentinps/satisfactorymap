@@ -211,6 +211,20 @@ var FindItem = {};
     '<path d="M6.5 8v3M10 8v2M13.5 8v3M17 8v2" stroke-width="1.5"/></g></svg>'
   );
 
+  var BOTTLENECK_ICON_URL = "data:image/svg+xml," + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="26" height="26">' +
+    '<path d="M12 3.5 21.5 20h-19Z" fill="none" stroke="#ffb020" stroke-width="1.8" stroke-linejoin="round"/>' +
+    '<path d="M12 9.5v5" stroke="#ffb020" stroke-width="1.8" stroke-linecap="round"/>' +
+    '<circle cx="12" cy="17.2" r="1.1" fill="#ffb020"/></svg>'
+  );
+
+  var SITE_FINDER_ICON_URL = "data:image/svg+xml," + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="26" height="26">' +
+    '<circle cx="12" cy="12" r="8.5" fill="none" stroke="#5ee08a" stroke-width="1.6" stroke-dasharray="3 2.4"/>' +
+    '<circle cx="9" cy="10" r="1.9" fill="#5ee08a"/><circle cx="15" cy="9.5" r="1.9" fill="#5ee08a"/>' +
+    '<circle cx="12.5" cy="15" r="1.9" fill="#5ee08a"/></svg>'
+  );
+
   // tools.js loads after this file, so resolve Tools at click time.
   function openTool(id) {
     return function() {
@@ -232,6 +246,18 @@ var FindItem = {};
       label: "Copy & paste",
       iconUrl: COPY_PASTE_ICON_URL,
       open: openTool("copyPaste"),
+    },
+    {
+      kind: "tool",
+      label: "Bottleneck finder",
+      iconUrl: BOTTLENECK_ICON_URL,
+      open: openTool("bottlenecks"),
+    },
+    {
+      kind: "tool",
+      label: "Resource site finder",
+      iconUrl: SITE_FINDER_ICON_URL,
+      open: openTool("sites"),
     },
     {
       kind: "tool",

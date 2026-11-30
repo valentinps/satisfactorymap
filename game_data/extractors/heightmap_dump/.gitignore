@@ -1,0 +1,4 @@
+CUE4Parse/
+bin/
+obj/
+*.log

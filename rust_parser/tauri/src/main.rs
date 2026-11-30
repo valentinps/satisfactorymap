@@ -421,6 +421,13 @@ async fn find_item(item: String, state: State<'_, AppState>) -> Result<String, S
 }
 
 #[tauri::command]
+async fn conveyor_bottlenecks(state: State<'_, AppState>) -> Result<String, String> {
+    let guard = state.session.lock().unwrap();
+    let session = guard.as_ref().ok_or_else(|| "No save loaded".to_string())?;
+    session.conveyor_bottlenecks()
+}
+
+#[tauri::command]
 async fn building_info(types: Vec<String>, state: State<'_, AppState>) -> Result<String, String> {
     let guard = state.session.lock().unwrap();
     let session = guard.as_ref().ok_or_else(|| "No save loaded".to_string())?;
@@ -736,6 +743,7 @@ fn main() {
             extract_clipboard,
             describe_instance,
             find_item,
+            conveyor_bottlenecks,
             building_info,
             vehicle_info,
             train_info,

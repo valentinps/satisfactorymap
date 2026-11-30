@@ -1269,8 +1269,63 @@ var Filters = {};
   var WORLD_COLORS = {
     caves: "#c66bff",
     worldPerimeter: "#ff5a4d",
-    waterLimit: "#35d0f5",
+    water: "#35d0f5",
+    waterLimit: "#35d0f5", // fallback ring, only without water.json (see buildWaterRow)
   };
+
+  // payload.water (see the rust core's collect_water): every lake, river and
+  // stretch of ocean a Water Extractor accepts, as outlines -- a body's outer
+  // edge plus its holes (islands, and the coastline for the ocean). One
+  // bucket, one checkbox, like the caves. Built from the game's water volumes
+  // cut down to where the terrain is actually under their surface, so the
+  // line is the real shoreline to within a few meters. Absent (empty arrays)
+  // on builds without water.json, where mapLimits still carries the old
+  // single "Water limit" ring instead.
+  function buildWaterRow(payload) {
+    var water = payload.water;
+    if (!water || !water.polylines || water.polylines.length === 0) {
+      return null;
+    }
+    var labels = water.labels || [];
+    var kinds = water.kinds || [];
+    var areas = water.areas || [];
+    var surfaces = water.surfaces || [];
+    var tooltipInfo = function(index) {
+      var rows = [];
+      var area = areas[index];
+      if (typeof area === "number") {
+        rows.push(["Water area", area >= 1e6 ? (area / 1e6).toFixed(2) + " km²"
+                 : area >= 10000 ? (area / 10000).toFixed(1) + " ha"
+                 : Math.round(area).toLocaleString() + " m²"]);
+      }
+      if (typeof surfaces[index] === "number") {
+        rows.push(["Surface altitude", Math.round(surfaces[index]) + " m"]);
+      }
+      rows.push(["Water Extractor", "Can be placed"]);
+      var ring = water.polylines[index];
+      return { title: labels[index] || (kinds[index] === "ocean" ? "Ocean" : "Lake or river"), rows: rows,
+               position: ring ? EditorTool.mapPxToWorldXY(ring[0], ring[1]) : undefined };
+    };
+    var bucket = makeLineBucket("water", "Water", WORLD_COLORS.water, water.polylines,
+      water.ids, "static", tooltipInfo, 3);
+    // The count is bodies, not rings (a lake with an island is two rings).
+    var seen = {};
+    var bodyCount = 0;
+    (water.ids || []).forEach(function(id) {
+      var bodyId = String(id).split("#")[0];
+      if (!seen[bodyId]) {
+        seen[bodyId] = true;
+        bodyCount++;
+      }
+    });
+    return { label: "Water", displayLabel: "Pumpable water",
+             hint: "Every lake, river and stretch of ocean a Water Extractor can sit on, traced from "
+                   + "the game's own water volumes and the terrain under them. Water drawn on the map "
+                   + "but not outlined here (small pools, swamp puddles) has no water volume, so "
+                   + "nothing can pump from it.",
+             count: bodyCount, color: WORLD_COLORS.water,
+             renderType: "line", buckets: [bucket] };
+  }
 
   // payload.caves (see the rust core's collect_caves): one line per cave
   // outline ring, all in a single bucket so the whole layer is one checkbox.
@@ -1331,11 +1386,10 @@ var Filters = {};
   }
 
   // payload.mapLimits (see the rust core's collect_map_limits): the world
-  // border is where the out-of-bounds damage volumes start; the water limit
-  // is where swimmable, extractor-valid water ends -- which is well inside
-  // the ocean the game draws, so on the west side there is a 334 m strip
-  // that looks like sea and holds no water at all. One row per ring, so the
-  // two toggle independently.
+  // border is where the out-of-bounds damage volumes start. Builds without
+  // water.json also get the old "water limit" ring here -- where swimmable,
+  // extractor-valid water ends -- in place of buildWaterRow's bodies. One
+  // row per ring, so they toggle independently.
   //
   // Every ring is drawn at sea level: a line's z only feeds the altitude
   // filter and depth sorting, and these are limits rather than structures --
@@ -1369,6 +1423,10 @@ var Filters = {};
     var caveRow = buildCavesRow(payload);
     if (caveRow) {
       rows.push(caveRow);
+    }
+    var waterRow = buildWaterRow(payload);
+    if (waterRow) {
+      rows.push(waterRow);
     }
     rows = rows.concat(buildLimitRows(payload));
     if (rows.length === 0) {
@@ -1848,6 +1906,9 @@ var Filters = {};
     if (window.Bottleneck) {
       Bottleneck.clear();
     }
+    if (window.BottleneckFinder) {
+      BottleneckFinder.reset(); // Its scan described the save being replaced.
+    }
     var navList = document.getElementById("categoryNavColumn");
     var detailPane = document.getElementById("categoryDetailPane");
     navList.innerHTML = "";
@@ -1918,6 +1979,9 @@ var Filters = {};
   Filters.clear = function() {
     if (window.Bottleneck) {
       Bottleneck.clear(); // See Filters.build -- also hands back a widened altitude window.
+    }
+    if (window.BottleneckFinder) {
+      BottleneckFinder.reset();
     }
     document.getElementById("categoryNavColumn").innerHTML = "";
     document.getElementById("categoryDetailPane").innerHTML = "";

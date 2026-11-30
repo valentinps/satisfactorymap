@@ -185,6 +185,49 @@ var Bottleneck = {};
     return [pts[0], pts[1], pts[altIdx]];
   }
 
+  Bottleneck.WARNING_ICON_URL = WARNING_ICON_URL;
+  Bottleneck.LIMITING_COLOR = LIMITING_COLOR;
+
+  // Where a warning pin for each of `segments` (flow_bottleneck's
+  // limitingSegments entries) should sit: the middle of its own plotted
+  // spline, or its origin for a lift / anything not plotted. One bucket walk
+  // for the whole batch, so the Bottleneck finder can pin every slow segment
+  // of every line at once.
+  // One marker per consecutive stretch of limiting segments (the rust core's
+  // limitingRuns), each anchored on its middle segment: a line of 99 slow
+  // belts and one fast one is a single problem, so it gets a single pin.
+  // Older payloads without runs fall back to one "run" per limiting segment.
+  // -> [{anchor: segment, count, instanceNames}]
+  Bottleneck.markerRuns = function(bottleneck) {
+    if (bottleneck.limitingRuns) {
+      return bottleneck.limitingRuns;
+    }
+    return (bottleneck.limitingSegments || []).map(function(seg) {
+      return { anchor: seg, count: 1, instanceNames: [seg.instanceName] };
+    });
+  };
+
+  // The "Limits line to ..." tooltip rows for a marker of `run`.
+  Bottleneck.markerRows = function(bottleneck, run) {
+    var scopeWord = bottleneck.scope === "network" ? "network" : "line";
+    var rows = [["Limits " + scopeWord + " to", bottleneck.limitPerMinute + " " + (bottleneck.unit || "items/min")
+      + " (rest runs up to " + bottleneck.fastestPerMinute + ")"]];
+    if (run.count > 1) {
+      rows.push(["Slow stretch", run.count + " segments in a row"]);
+    }
+    return rows;
+  };
+
+  Bottleneck.segmentPinPositions = function(segments) {
+    var geometry = collectSegmentGeometry(segments.map(function(seg) {
+      return { instanceName: seg.instanceName, isLimiting: true };
+    }));
+    return segments.map(function(seg) {
+      var own = geometry.byInstance[seg.instanceName];
+      return (own && own.polyline && polylineMidpoint(own.polyline)) || seg.position;
+    });
+  };
+
   // bottleneck is detail.lineBottleneck from /api/instance -- see the rust
   // core's flow_bottleneck for the fields.
   Bottleneck.show = function(bottleneck) {
@@ -199,10 +242,12 @@ var Bottleneck = {};
     var geometry = collectSegmentGeometry(bottleneck.allSegments ||
       segments.map(function(seg) { return { instanceName: seg.instanceName, isLimiting: true }; }));
 
+    // One pin per slow stretch (see markerRuns), on its middle segment.
+    var runs = Bottleneck.markerRuns(bottleneck);
     var points = [];
     var ids = [];
-    var byInstance = {};
-    segments.forEach(function(seg) {
+    runs.forEach(function(run) {
+      var seg = run.anchor;
       var own = geometry.byInstance[seg.instanceName];
       // seg.position is the segment's ORIGIN -- for a belt, the joint it
       // shares with its neighbour, where a pin is genuinely ambiguous. Its
@@ -211,7 +256,6 @@ var Bottleneck = {};
       var pinAt = (own && own.polyline && polylineMidpoint(own.polyline)) || seg.position;
       points.push(pinAt[0], pinAt[1], pinAt[2]);
       ids.push(seg.instanceName);
-      byInstance[seg.instanceName] = seg;
     });
 
     // Whole run first, limiting segments painted over it.
@@ -236,15 +280,14 @@ var Bottleneck = {};
       // highlight bucket.
       tooltipKind: "static",
       tooltipInfo: function(index) {
-        var seg = byInstance[ids[index]];
+        var seg = runs[index].anchor;
         return { title: seg.label, rows: [], position: seg.worldPosition };
       },
       tooltipServerId: function(index) {
         return ids[index];
       },
-      tooltipExtraRows: function() {
-        var scopeWord = bottleneck.scope === "network" ? "network" : "line";
-        return [["Limits " + scopeWord + " to", bottleneck.limitPerMinute + " " + (bottleneck.unit || "items/min")]];
+      tooltipExtraRows: function(index) {
+        return Bottleneck.markerRows(bottleneck, runs[index]);
       },
       iconUrl: WARNING_ICON_URL,
       iconOpacity: 1,

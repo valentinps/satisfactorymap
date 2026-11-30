@@ -73,6 +73,9 @@ STEPS = (
     ("extract_world_bounds.py", True),
     ("extract_caves.py", True),
     ("extract_map_image.py", True),
+    # After the map image (reads it). Also needs the landscape
+    # heightmap dump (extractors/heightmap_dump) -- skips cleanly without it.
+    ("extract_water.py", True),
     ("copy_icons.py", True),
 )
 
