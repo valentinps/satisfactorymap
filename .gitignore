@@ -48,3 +48,6 @@ LAUNCH.md
 .wrangler
 # Screenshot-harness output (tools/ui_shots.py)
 ui_shots/
+
+# Personal scratch notes
+IDEAS.md
