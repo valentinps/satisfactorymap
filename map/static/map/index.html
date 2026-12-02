@@ -664,12 +664,14 @@
         <select id="siteFinderMiner" class="field"><option value="1">Mk.1</option><option value="2">Mk.2</option><option value="3">Mk.3</option></select></div>
       <div class="fieldRow"><label for="siteFinderClock">Clock speed (%)</label>
         <input id="siteFinderClock" class="field" type="number" min="1" max="250" step="1" value="250"></div>
-      <div class="fieldRow"><label for="siteFinderBelt">Belt limit</label>
-        <select id="siteFinderBelt" class="field"><option value="1">Mk.1 &middot; 60</option><option value="2">Mk.2 &middot; 120</option><option value="3">Mk.3 &middot; 270</option><option value="4">Mk.4 &middot; 480</option><option value="5">Mk.5 &middot; 780</option><option value="6">Mk.6 &middot; 1200</option></select></div>
-      <div class="fieldRow"><label for="siteFinderPipe">Pipe limit</label>
-        <select id="siteFinderPipe" class="field"><option value="1">Mk.1 &middot; 300</option><option value="2">Mk.2 &middot; 600</option></select></div>
+      <div class="fieldRow"><label for="siteFinderBelt">Belt limit (/min)</label>
+        <input id="siteFinderBelt" class="field" type="number" min="1" step="1" value="1200" list="siteFinderBeltTiers"></div>
+      <datalist id="siteFinderBeltTiers"><option value="60">Mk.1</option><option value="120">Mk.2</option><option value="270">Mk.3</option><option value="480">Mk.4</option><option value="780">Mk.5</option><option value="1200">Mk.6</option></datalist>
+      <div class="fieldRow"><label for="siteFinderPipe">Pipe limit (m&sup3;/min)</label>
+        <input id="siteFinderPipe" class="field" type="number" min="1" step="1" value="600" list="siteFinderPipeTiers"></div>
+      <datalist id="siteFinderPipeTiers"><option value="300">Mk.1</option><option value="600">Mk.2</option></datalist>
       <label id="siteFinderSkipMinedRow" class="siteFinderCheckRow"><input id="siteFinderSkipMined" type="checkbox" checked> <span>Skip nodes already being mined</span></label>
-      <p class="toolHint">Defaults are the best miner, belt and pipe your save has unlocked, fully overclocked. Each node feeds its own belt or pipe, so its output is capped by the limit above. Water is not included yet.</p>
+      <p class="toolHint">Defaults are the best miner, belt and pipe your save has unlocked, fully overclocked. Each node feeds its own belt or pipe, so its output is capped by the limit above (any number works). Water is not included yet.</p>
     </details>
     <button id="siteFinderFindBtn" class="btn btn-primary btn-block" type="button">Find sites</button>
     <div id="siteFinderStatus" class="toolStatus"></div>
