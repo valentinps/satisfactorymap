@@ -86,12 +86,16 @@ var SiteFinder = {};
       if (EXCLUDED_RESOURCES[type]) {
         return;
       }
-      var entry = resources[type];
+      // Wells get their own entry: oil nodes and oil wells share
+      // Desc_LiquidOil_C but use different extractors, so the user picks
+      // one or the other ("Crude Oil" / "Crude Oil (Well)").
+      var key = group.isWell ? type + ":well" : type;
+      var entry = resources[key];
       if (!entry) {
-        // Oil nodes and oil wells share Desc_LiquidOil_C; label the merged
-        // entry by its node label ("Crude Oil"), dropping the well suffix.
-        entry = resources[type] = {
+        entry = resources[key] = {
           label: group.label.replace(/ \(Resource Well\)$/, ""),
+          isWell: !!group.isWell,
+          resourceType: type,
           fluid: !!FLUID_RESOURCES[type],
           nodes: [],
         };
@@ -115,6 +119,14 @@ var SiteFinder = {};
         });
       });
     });
+    // Mark wells "(Well)" only where the same resource also has regular
+    // nodes (crude oil); nitrogen exists only in wells and keeps its name.
+    Object.keys(resources).forEach(function(key) {
+      var entry = resources[key];
+      if (entry.isWell && resources[entry.resourceType]) {
+        entry.label += " (Well)";
+      }
+    });
     resourceOrder = Object.keys(resources).sort(function(a, b) {
       return resources[a].label.localeCompare(resources[b].label);
     });
@@ -132,8 +144,8 @@ var SiteFinder = {};
 
   function applyDefaults(extraction) {
     dom.miner.value = String(extraction && extraction.minerMk ? extraction.minerMk : 3);
-    dom.belt.value = String(extraction && extraction.beltMk ? extraction.beltMk : 6);
-    dom.pipe.value = String(extraction && extraction.pipeMk ? extraction.pipeMk : 2);
+    dom.belt.value = String(BELT_RATES[extraction && extraction.beltMk] || BELT_RATES[6]);
+    dom.pipe.value = String(PIPE_RATES[extraction && extraction.pipeMk] || PIPE_RATES[2]);
     dom.clock.value = "250";
   }
 
@@ -148,10 +160,16 @@ var SiteFinder = {};
     return {
       minerRate: MINER_RATES[dom.miner.value] || 240,
       clock: clock,
-      beltCap: BELT_RATES[dom.belt.value] || 1200,
-      pipeCap: PIPE_RATES[dom.pipe.value] || 600,
+      beltCap: positiveOr(dom.belt.value, BELT_RATES[6]),
+      pipeCap: positiveOr(dom.pipe.value, PIPE_RATES[2]),
       skipMined: dom.skipMinedRow.style.display !== "none" && dom.skipMined.checked,
     };
+  }
+
+  // Belt / pipe limits are free-form numbers (the tiers are only suggestions).
+  function positiveOr(text, fallback) {
+    var value = parseFloat(text);
+    return value > 0 ? value : fallback;
   }
 
   function nodeRate(node, s) {
