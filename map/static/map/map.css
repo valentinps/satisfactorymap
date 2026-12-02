@@ -3193,6 +3193,44 @@ button:focus-visible, select:focus-visible, input[type="checkbox"]:focus-visible
   min-width: 0;
 }
 
+/* Belt / pipe tier menu (site_finder.js): fixed to <body>, aligned under
+   its field, same popup surface as the search suggestions. */
+.siteFinderTierMenu {
+  position: fixed;
+  z-index: 1700; /* Same tier as the context menu: transient, above the dock. */
+  box-sizing: border-box;
+  min-width: 104px;
+  padding: 4px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-popup);
+  border-radius: var(--r-md);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+}
+
+.siteFinderTierItem {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.siteFinderTierItem.is-active {
+  background: var(--select-bg);
+  color: var(--text-bright);
+}
+
+.siteFinderTierMk {
+  color: var(--muted);
+}
+
+.siteFinderTierItem.is-active .siteFinderTierMk {
+  color: inherit;
+}
+
 .siteFinderSettings {
   border: 1px solid var(--border);
   border-radius: var(--r-sm);

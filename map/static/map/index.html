@@ -665,11 +665,9 @@
       <div class="fieldRow"><label for="siteFinderClock">Clock speed (%)</label>
         <input id="siteFinderClock" class="field" type="number" min="1" max="250" step="1" value="250"></div>
       <div class="fieldRow"><label for="siteFinderBelt">Belt limit (/min)</label>
-        <input id="siteFinderBelt" class="field" type="number" min="1" step="1" value="1200" list="siteFinderBeltTiers"></div>
-      <datalist id="siteFinderBeltTiers"><option value="60">Mk.1</option><option value="120">Mk.2</option><option value="270">Mk.3</option><option value="480">Mk.4</option><option value="780">Mk.5</option><option value="1200">Mk.6</option></datalist>
+        <input id="siteFinderBelt" class="field" type="number" min="1" step="1" value="1200"></div>
       <div class="fieldRow"><label for="siteFinderPipe">Pipe limit (m&sup3;/min)</label>
-        <input id="siteFinderPipe" class="field" type="number" min="1" step="1" value="600" list="siteFinderPipeTiers"></div>
-      <datalist id="siteFinderPipeTiers"><option value="300">Mk.1</option><option value="600">Mk.2</option></datalist>
+        <input id="siteFinderPipe" class="field" type="number" min="1" step="1" value="600"></div>
       <label id="siteFinderSkipMinedRow" class="siteFinderCheckRow"><input id="siteFinderSkipMined" type="checkbox" checked> <span>Skip nodes already being mined</span></label>
       <p class="toolHint">Defaults are the best miner, belt and pipe your save has unlocked, fully overclocked. Each node feeds its own belt or pipe, so its output is capped by the limit above (any number works). Water is not included yet.</p>
     </details>

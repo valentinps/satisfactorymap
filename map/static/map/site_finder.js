@@ -570,6 +570,142 @@ var SiteFinder = {};
 
   dom.findBtn.addEventListener("click", runSearch);
 
+  // ---- Belt / pipe tier menu -----------------------------------------------
+  //
+  // The limit fields take any number; this menu offers the game's tiers. A
+  // native <datalist> filters by what is typed (so a filled field hides the
+  // other tiers) and places its popup wherever the browser likes, so this is
+  // a small custom one: every tier, always, aligned under the field. It is
+  // position:fixed on <body> so the scrolling panel body can't clip it.
+
+  var tierMenu = el("div", "siteFinderTierMenu");
+  tierMenu.setAttribute("role", "listbox");
+  tierMenu.style.display = "none";
+  document.body.appendChild(tierMenu);
+  var tierInput = null; // the field the menu is open for
+  var tierIndex = -1;   // keyboard-highlighted row
+
+  function tierItems() {
+    return tierMenu.querySelectorAll(".siteFinderTierItem");
+  }
+
+  function highlightTier(index) {
+    var items = tierItems();
+    tierIndex = index;
+    for (var i = 0; i < items.length; i++) {
+      items[i].classList.toggle("is-active", i === index);
+    }
+  }
+
+  function placeTierMenu() {
+    var rect = tierInput.getBoundingClientRect();
+    tierMenu.style.left = rect.left + "px";
+    tierMenu.style.width = rect.width + "px";
+    var below = window.innerHeight - rect.bottom;
+    if (below < tierMenu.offsetHeight + 8 && rect.top > below) {
+      tierMenu.style.top = (rect.top - tierMenu.offsetHeight - 4) + "px";
+    } else {
+      tierMenu.style.top = (rect.bottom + 4) + "px";
+    }
+  }
+
+  function openTierMenu(input, rates) {
+    tierInput = input;
+    tierMenu.innerHTML = "";
+    var current = parseFloat(input.value);
+    var selected = -1;
+    Object.keys(rates).forEach(function(mk, i) {
+      var item = el("div", "siteFinderTierItem");
+      item.setAttribute("role", "option");
+      item.appendChild(el("span", "siteFinderTierMk", "Mk." + mk));
+      item.appendChild(el("span", "siteFinderTierRate", rates[mk].toLocaleString()));
+      // mousedown, not click: keep focus in the field (no blur -> close).
+      item.addEventListener("mousedown", function(e) {
+        e.preventDefault();
+        pickTier(rates[mk]);
+      });
+      item.addEventListener("mousemove", function() { highlightTier(i); });
+      tierMenu.appendChild(item);
+      if (rates[mk] === current) {
+        selected = i;
+      }
+    });
+    tierMenu.style.display = "";
+    highlightTier(selected);
+    placeTierMenu();
+  }
+
+  function closeTierMenu() {
+    tierMenu.style.display = "none";
+    tierInput = null;
+    tierIndex = -1;
+  }
+
+  function pickTier(rate) {
+    tierInput.value = String(rate);
+    closeTierMenu();
+  }
+
+  function attachTierMenu(input, rates) {
+    function open() {
+      if (tierInput !== input) {
+        openTierMenu(input, rates);
+      }
+    }
+    input.addEventListener("focus", open);
+    input.addEventListener("click", open);
+    input.addEventListener("blur", function() {
+      if (tierInput === input) {
+        closeTierMenu();
+      }
+    });
+    input.addEventListener("keydown", function(e) {
+      if (tierInput !== input) {
+        if (e.key === "ArrowDown" && e.altKey) {
+          openTierMenu(input, rates);
+          e.preventDefault();
+        }
+        return;
+      }
+      var count = tierItems().length;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        // Arrows walk the tiers instead of nudging the number by 1.
+        var step = e.key === "ArrowDown" ? 1 : -1;
+        highlightTier(tierIndex < 0 ? (step > 0 ? 0 : count - 1) : (tierIndex + step + count) % count);
+        e.preventDefault();
+      } else if (e.key === "Enter" && tierIndex >= 0) {
+        pickTier(rates[Object.keys(rates)[tierIndex]]);
+        e.preventDefault();
+      } else if (e.key !== "Escape" && e.key !== "Tab" && e.key !== "Shift") {
+        // Typing a custom number: get the menu out of the way.
+        closeTierMenu();
+      }
+    });
+  }
+
+  attachTierMenu(dom.belt, BELT_RATES);
+  attachTierMenu(dom.pipe, PIPE_RATES);
+
+  // The field moves when the panel scrolls or the window resizes.
+  document.addEventListener("scroll", function() {
+    if (tierInput) {
+      placeTierMenu();
+    }
+  }, true);
+  window.addEventListener("resize", function() {
+    if (tierInput) {
+      placeTierMenu();
+    }
+  });
+
+  UI.onEscape(UI.LAYER.menu, function() {
+    if (!tierInput) {
+      return false;
+    }
+    closeTierMenu();
+    return true;
+  });
+
   SiteFinder.open = function() {
     Panels.openTool(dom.panel);
     ensureLayer();
@@ -580,6 +716,7 @@ var SiteFinder = {};
   };
 
   SiteFinder.close = function() {
+    closeTierMenu();
     Panels.closeTool(dom.panel);
   };
 
@@ -591,6 +728,7 @@ var SiteFinder = {};
 
   // Leaving the dock hides the drawn sites; reopening redraws the last search.
   Panels.registerTool(dom.panel, function() {
+    closeTierMenu();
     if (layer) {
       layer.clearLayers();
     }
