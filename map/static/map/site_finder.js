@@ -86,19 +86,22 @@ var SiteFinder = {};
       if (EXCLUDED_RESOURCES[type]) {
         return;
       }
-      // Wells get their own entry: oil nodes and oil wells share
-      // Desc_LiquidOil_C but use different extractors, so the user picks
-      // one or the other ("Crude Oil" / "Crude Oil (Well)").
-      var key = group.isWell ? type + ":well" : type;
-      var entry = resources[key];
+      var entry = resources[type];
       if (!entry) {
-        entry = resources[key] = {
+        // Oil nodes and oil wells share Desc_LiquidOil_C; label the merged
+        // entry by its node label ("Crude Oil"), dropping the well suffix.
+        entry = resources[type] = {
           label: group.label.replace(/ \(Resource Well\)$/, ""),
-          isWell: !!group.isWell,
-          resourceType: type,
           fluid: !!FLUID_RESOURCES[type],
+          hasWells: false,
+          hasNodes: false,
           nodes: [],
         };
+      }
+      if (group.isWell) {
+        entry.hasWells = true;
+      } else {
+        entry.hasNodes = true;
       }
       var kind = group.isWell ? "well" : (entry.fluid ? "oil" : "miner");
       ["unmined", "mined"].forEach(function(state) {
@@ -118,14 +121,6 @@ var SiteFinder = {};
           }
         });
       });
-    });
-    // Mark wells "(Well)" only where the same resource also has regular
-    // nodes (crude oil); nitrogen exists only in wells and keeps its name.
-    Object.keys(resources).forEach(function(key) {
-      var entry = resources[key];
-      if (entry.isWell && resources[entry.resourceType]) {
-        entry.label += " (Well)";
-      }
     });
     resourceOrder = Object.keys(resources).sort(function(a, b) {
       return resources[a].label.localeCompare(resources[b].label);
@@ -409,7 +404,7 @@ var SiteFinder = {};
           fillOpacity: 0,
           interactive: false,
         }).bindTooltip(
-          res.label.replace(/ Ore$/, "") + " · " + n.purity.toLowerCase() + " · " + formatRate(n.rate, res.fluid),
+          nodeLabel(n) + " · " + n.purity.toLowerCase() + " · " + formatRate(n.rate, res.fluid),
           { permanent: true, direction: "top", offset: [0, -8], className: "siteFinderNodeLabel" }
         ).addTo(layer);
       });
@@ -496,6 +491,19 @@ var SiteFinder = {};
     });
   }
 
+  // A well satellite reads "Crude Oil (Well)" wherever the resource also has
+  // regular nodes, since the two need different extractors. Nitrogen only
+  // exists in wells and keeps its plain name.
+  function isMixedWell(n) {
+    var res = resources[n.type];
+    return n.kind === "well" && res.hasNodes;
+  }
+
+  function nodeLabel(n) {
+    var label = resources[n.type].label.replace(/ Ore$/, "");
+    return isMixedWell(n) ? label + " (Well)" : label;
+  }
+
   function purityCounts(nodes) {
     var counts = { PURE: 0, NORMAL: 0, IMPURE: 0 };
     nodes.forEach(function(n) { counts[n.purity]++; });
@@ -504,6 +512,22 @@ var SiteFinder = {};
     if (counts.NORMAL) parts.push(counts.NORMAL + " normal");
     if (counts.IMPURE) parts.push(counts.IMPURE + " impure");
     return parts.join(", ");
+  }
+
+  // One result line per extraction kind: "Crude Oil" and "Crude Oil (Well)"
+  // when a site uses both.
+  function pickedLines(p) {
+    var regular = p.nodes.filter(function(n) { return !isMixedWell(n); });
+    var wells = p.nodes.filter(isMixedWell);
+    var lines = [];
+    [[regular, p.pool.label], [wells, p.pool.label + " (Well)"]].forEach(function(pair) {
+      if (pair[0].length === 0) {
+        return;
+      }
+      var total = pair[0].reduce(function(sum, n) { return sum + n.rate; }, 0);
+      lines.push({ label: pair[1], text: formatRate(total, p.pool.fluid) + " · " + purityCounts(pair[0]) });
+    });
+    return lines;
   }
 
   function renderResults() {
@@ -518,11 +542,12 @@ var SiteFinder = {};
       head.appendChild(el("span", "siteFinderSiteNodes", site.nodes.length + " node" + (site.nodes.length === 1 ? "" : "s")));
       card.appendChild(head);
       site.picked.forEach(function(p) {
-        var line = el("div", "siteFinderSiteLine");
-        line.appendChild(el("span", "siteFinderSiteRes", p.pool.label));
-        line.appendChild(el("span", "siteFinderSiteAmt",
-          formatRate(p.total, p.pool.fluid) + " · " + purityCounts(p.nodes)));
-        card.appendChild(line);
+        pickedLines(p).forEach(function(info) {
+          var line = el("div", "siteFinderSiteLine");
+          line.appendChild(el("span", "siteFinderSiteRes", info.label));
+          line.appendChild(el("span", "siteFinderSiteAmt", info.text));
+          card.appendChild(line);
+        });
       });
       card.addEventListener("click", function() { focusSite(index); });
       dom.results.appendChild(card);
