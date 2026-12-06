@@ -3,6 +3,15 @@
 Notes for working in this repo. Launching and testing the app is covered by
 the `/verify` skill (`.claude/skills/verify`).
 
+## Leave a local server running
+
+When you finish a turn with changes the user could test in the app, leave a
+local server running on the latest build. Rebuild first (`python
+tools/build_site.py`, adding `--skip-wasm` if no Rust changed), then start
+`python tools/serve_site.py 8791` in the background. Give the user the URL
+(`http://localhost:8791`). If a server is already running on that port,
+reuse it instead of starting a second one.
+
 ## Deploys
 
 Pushing to `main` deploys straight to Cloudflare Pages. Work on a branch and
