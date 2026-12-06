@@ -1631,6 +1631,9 @@ var Filters = {};
       "building:" + typeEntry.typePath, typeEntry.label, color, typeEntry.points, typeEntry.renderType, 4,
       typeEntry.ids, "server", null, typeEntry.footprintPixels, drawPriority,
       typeEntry.tiltedFootprints, typeEntry.maxFootprintRadius);
+    // Conveyor lifts: per-point height in meters, parallel to ids (see the
+    // rust core's collect_buildings). selection.js sums it for List objects.
+    bucket.liftHeights = typeEntry.liftHeights || null;
     return { label: typeEntry.label, count: pointCount(typeEntry.points, 4), color: color, renderType: typeEntry.renderType, buckets: [bucket] };
   }
 
