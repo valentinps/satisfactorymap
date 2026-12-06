@@ -50,7 +50,7 @@ var SelectionTool = {};
   var selecting = false;
   var selectingAdditive = false; // Ctrl held at right-drag start: add to selection
   var startClient = null;
-  var lastSelection = null; // aggregates of `selected`: { total, byLabel, labelOrder, ids, editTargets }
+  var lastSelection = null; // aggregates of `selected`: { total, byLabel, lengthByLabel, labelOrder, ids, editTargets }
 
   // The persistent selection: "<bucket.key>#<index>" -> record. Box select
   // replaces it (or extends it with Ctrl); Ctrl+click toggles single
@@ -193,9 +193,65 @@ var SelectionTool = {};
     return r.bucket.points ? r.bucket.points[r.index * stride + stride - 1] : undefined;
   }
 
+  // Map pixels -> meters. Same constants as measure.js / network.js: the
+  // world -> map projection is one uniform scale with no rotation.
+  var METERS_PER_PIXEL = 1 / ((1 / 22.887 / 20) * (8192 / (36864 / 20 - 4096 / 20)) * 100); // ~0.9155 m
+  var CURVE_SAMPLES = 8; // Sub-steps per curved (stride-7) span.
+
+  // Length in meters of one selected line record, along its drawn shape:
+  // stride-7 spans are the same cubic bezier map.js's _tracePolylinePath
+  // draws (control points = tangent / 3), sampled; stride-3 spans (power
+  // lines) are straight. Altitude (the last stride slot, already meters)
+  // is interpolated linearly along each span and counted, so ramps and
+  // lifts measure their true 3D length.
+  function recordLength(r) {
+    var line = r.bucket.lines && r.bucket.lines[r.index];
+    var stride = r.bucket.pointStride;
+    if (!line || line.length < stride * 2) {
+      return 0;
+    }
+    var zi = stride - 1;
+    var total = 0;
+    for (var i = stride; i < line.length; i += stride) {
+      var p = i - stride;
+      var x0 = line[p], y0 = line[p + 1], z0 = line[p + zi];
+      var x3 = line[i], y3 = line[i + 1], z3 = line[i + zi];
+      if (stride < 7) {
+        var hx = (x3 - x0) * METERS_PER_PIXEL, hy = (y3 - y0) * METERS_PER_PIXEL;
+        total += Math.sqrt(hx * hx + hy * hy + (z3 - z0) * (z3 - z0));
+        continue;
+      }
+      var x1 = x0 + line[p + 4] / 3, y1 = y0 + line[p + 5] / 3;
+      var x2 = x3 - line[i + 2] / 3, y2 = y3 - line[i + 3] / 3;
+      var px = x0, py = y0, pz = z0;
+      for (var k = 1; k <= CURVE_SAMPLES; k++) {
+        var t = k / CURVE_SAMPLES, u = 1 - t;
+        var a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+        var qx = a * x0 + b * x1 + c * x2 + d * x3;
+        var qy = a * y0 + b * y1 + c * y2 + d * y3;
+        var qz = z0 + (z3 - z0) * t;
+        var dx = (qx - px) * METERS_PER_PIXEL, dy = (qy - py) * METERS_PER_PIXEL;
+        total += Math.sqrt(dx * dx + dy * dy + (qz - pz) * (qz - pz));
+        px = qx; py = qy; pz = qz;
+      }
+    }
+    return total;
+  }
+
+  function formatLength(m) {
+    if (m < 100) {
+      return m.toFixed(1) + " m";
+    }
+    if (m < 10000) {
+      return Math.round(m).toLocaleString() + " m";
+    }
+    return (m / 1000).toFixed(2) + " km";
+  }
+
   // Aggregate `selected` into what the panel/modal/editor consume.
   function aggregate() {
     var byLabel = {};
+    var lengthByLabel = {}; // meters: line buckets, plus conveyor lift heights
     var labelOrder = [];
     var ids = [];
     var total = 0;
@@ -218,6 +274,12 @@ var SelectionTool = {};
         labelOrder.push(r.bucket.label);
       }
       byLabel[r.bucket.label]++;
+      if (r.bucket.renderType === "line") {
+        lengthByLabel[r.bucket.label] = (lengthByLabel[r.bucket.label] || 0) + recordLength(r);
+      } else if (r.bucket.liftHeights) {
+        // Conveyor lifts: their run is vertical, so length = height.
+        lengthByLabel[r.bucket.label] = (lengthByLabel[r.bucket.label] || 0) + (r.bucket.liftHeights[r.index] || 0);
+      }
       // Lightweight buildables (foundations/walls/...) have synthetic ids and
       // never hold inventory, so they're left out of the inventory query --
       // both to keep the POST small on big selections and because the backend
@@ -245,7 +307,7 @@ var SelectionTool = {};
         editTargets.skipped++;
       }
     });
-    return { total: total, byLabel: byLabel, labelOrder: labelOrder, ids: ids, editTargets: editTargets };
+    return { total: total, byLabel: byLabel, lengthByLabel: lengthByLabel, labelOrder: labelOrder, ids: ids, editTargets: editTargets };
   }
 
   // ---- Highlight overlay ----------------------------------------------------
@@ -840,7 +902,13 @@ var SelectionTool = {};
     var rows = lastSelection.labelOrder
       .map(function(label) { return { label: label, count: lastSelection.byLabel[label] }; })
       .sort(function(a, b) { return b.count - a.count; })
-      .map(function(row) { return [row.label, row.count.toLocaleString()]; });
+      .map(function(row) {
+        // Line types (belts, pipes, rails, ...) and conveyor lifts also show
+        // their total length.
+        var len = lastSelection.lengthByLabel[row.label];
+        var text = row.count.toLocaleString();
+        return [row.label, len !== undefined ? text + " · " + formatLength(len) : text];
+      });
     openModal("Selected objects",
       lastSelection.total.toLocaleString() + " objects across " + lastSelection.labelOrder.length + " type" + (lastSelection.labelOrder.length === 1 ? "" : "s") + ".");
     renderList(rows);

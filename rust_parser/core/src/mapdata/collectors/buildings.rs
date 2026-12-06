@@ -3,6 +3,7 @@
 //! _lightweightBeamLengthCm, _newBuildingBucket, _appendBuildingInstance,
 //! collectBuildings).
 
+use crate::extract::{find_prop, vector_prop};
 use crate::mapdata::categories::{categorize_subcategory, categorize_type_path, is_hidden_class};
 use crate::mapdata::consts::*;
 use crate::mapdata::geometry::{
@@ -11,7 +12,7 @@ use crate::mapdata::geometry::{
 use crate::mapdata::jsonval::{jnum, py_hypot};
 use crate::mapdata::names::readable_label;
 use crate::mapdata::props;
-use crate::mapdata::scan::SaveScan;
+use crate::mapdata::scan::{SaveScan, Slot};
 use crate::store::*;
 use indexmap::IndexMap;
 use serde_json::{json, Map, Value};
@@ -56,6 +57,33 @@ struct Bucket {
     /// serializes them as decimal strings).
     tilted_footprints: Vec<(usize, Vec<f64>)>,
     max_footprint_radius: f64,
+    /// Conveyor lifts only: per-point height in meters (the length of the
+    /// mTopTransform translation), parallel to `ids`. Empty for every other
+    /// type, and then left out of the JSON.
+    lift_heights: Vec<Value>,
+}
+
+/// Matches the Mk-numbered lift classes only -- "Lift" alone also hits
+/// Build_FoundationPassthrough_Lift_C (a floor hole). Same anchor as
+/// filters.js's CONVEYOR_LIFT_CLASS_PATTERN.
+fn is_conveyor_lift(type_path: &str) -> bool {
+    type_path.contains("Build_ConveyorLiftMk")
+}
+
+/// A lift's height in meters: its mTopTransform translation is the top end,
+/// actor-local, in centimeters. Its length is the lift's run whatever the
+/// actor's rotation (lifts going down have a negative Z). 0 when the
+/// object won't parse or carries no top transform.
+fn conveyor_lift_height_m(scan: &SaveScan, slot: Slot) -> f64 {
+    let data = scan.data();
+    let Some(object) = scan.parse_object(slot) else { return 0.0 };
+    match find_prop(&object.properties, data, b"mTopTransform") {
+        Some(PropertyValue::Struct(StructValue::Props(pl))) => match vector_prop(pl, data, b"Translation") {
+            Some([x, y, z]) => (x * x + y * y + z * z).sqrt() / 100.0,
+            None => 0.0,
+        },
+        _ => 0.0,
+    }
 }
 
 /// _newBuildingBucket.
@@ -66,6 +94,7 @@ fn new_building_bucket(type_path: &str) -> Bucket {
         points: Vec::new(),
         ids: Vec::new(),
         tilted_footprints: Vec::new(),
+        lift_heights: Vec::new(),
         // math.hypot(a, b) if footprint is not None else 0.0.
         max_footprint_radius: match footprint {
             Some([a, b]) => py_hypot(a, b),
@@ -147,8 +176,12 @@ pub fn collect_buildings(scan: &SaveScan) -> Value {
             .or_default()
             .entry(type_path.clone())
             .or_insert_with(|| new_building_bucket(&type_path));
+        let is_lift = is_conveyor_lift(&type_path);
         for &(_, slot) in seq_headers {
             let actor = scan.actor(slot);
+            if is_lift {
+                bucket.lift_heights.push(jnum(conveyor_lift_height_m(scan, slot)));
+            }
             append_building_instance(
                 bucket,
                 &type_path,
@@ -207,7 +240,7 @@ pub fn collect_buildings(scan: &SaveScan) -> Value {
                 }
                 Value::Object(map)
             };
-            types.push(json!({
+            let mut entry = json!({
                 "typePath": type_path,
                 "label": bucket.label,
                 "points": bucket.points,
@@ -217,7 +250,11 @@ pub fn collect_buildings(scan: &SaveScan) -> Value {
                 "maxFootprintRadius": jnum(bucket.max_footprint_radius),
                 "renderType": if bucket.footprint_pixels.is_some() { "rect" } else { "circle" },
                 "subcategory": categorize_subcategory(&type_path),
-            }));
+            });
+            if !bucket.lift_heights.is_empty() {
+                entry["liftHeights"] = Value::Array(bucket.lift_heights);
+            }
+            types.push(entry);
         }
         building_categories.push(json!({"category": category, "types": types}));
     }
