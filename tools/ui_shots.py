@@ -53,9 +53,12 @@ def pickSave(explicit):
 
 
 def waitForParse(page):
+    # The vanilla world (shown before any save) already has buckets, so wait
+    # for the save's own data: a building bucket and the object-count line.
     page.wait_for_function(
-        "window.MapApp && MapApp.layer && MapApp.layer.buckets "
-        "&& MapApp.layer.buckets.length > 0",
+        "window.MapApp && MapApp.currentFile && MapApp.layer && MapApp.layer.buckets "
+        "&& MapApp.layer.buckets.some(b => b.key.indexOf('building:') === 0) "
+        "&& document.getElementById('saveDetailsToggle').style.display !== 'none'",
         timeout=300000)
     page.wait_for_timeout(2500)  # Tiles + the first canvas draw settle after the buckets land.
 
@@ -114,7 +117,7 @@ def capture(page, save, outDir, only=None):
     page.set_viewport_size(DESKTOP)
     page.goto("http://localhost:%d/index.html" % PORT)
     page.wait_for_timeout(1500)
-    shot("01-empty")
+    shot("01-no-save")
 
     page.set_input_files("#uploadFileInput", save)
     waitForParse(page)
