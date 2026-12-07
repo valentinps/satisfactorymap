@@ -63,3 +63,12 @@ A new query over the loaded save has to be wired through every layer:
 - Register a teardown with `Panels.registerTool` so map overlays go away when
   the panel leaves the dock. If the panel caches per-save results, reset them
   from `Filters.build` / `Filters.clear`.
+- Add a topic for it to the "How to use" guide (`CATEGORIES` in `help.js`).
+
+## The "How to use" guide
+
+`map/static/map/help.js` holds the guide's text as data. Its screenshots in
+`map/static/map/help/` are captured by `python tools/help_shots.py` (needs
+`map/uploads/solo_autosave_1.sav` and a built `dist/`; `--only <name>`
+recaptures one). Recapture any screenshot a UI change makes out of date, and
+update its size in `IMAGES` in `help.js`.

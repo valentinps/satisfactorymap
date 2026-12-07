@@ -50,6 +50,17 @@
         <span class="logoName">Save Map</span>
       </div>
     </div>
+    <!-- The "How to use" guide (help.js). On the LEFT, next to the brand: the
+         left section has room to spare, while one more labelled pill on the
+         right would push the centred search field off-centre. -->
+    <button id="helpButton" class="topPillButton" type="button" title="How to use this map (?)" aria-haspopup="dialog" aria-controls="helpModal">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/>
+        <path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="12" cy="17.2" r="1.1" fill="currentColor"/>
+      </svg>
+      <span>How to use</span>
+    </button>
     <!-- Desktop-app auto-update (panels.js): hidden until the Tauri updater
          reports a newer release; click downloads + installs it. Lives on the
          LEFT, next to the brand, so the right-side pill row keeps a stable
@@ -863,6 +874,52 @@
   </div>
 </dialog>
 
+<!-- "How to use" guide (help.js): a category/topic index beside the
+     scrolling topics, a filter field, and an in-dialog image zoom (the
+     lightbox lives inside the dialog so it shares its top layer). -->
+<dialog id="helpModal" class="dlg dlg-help" aria-labelledby="helpTitle">
+  <div class="dlg-inner">
+    <div class="dlg-head">
+      <span class="helpHeadIcon" aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22">
+          <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/>
+          <path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="12" cy="17.2" r="1.1" fill="currentColor"/>
+        </svg>
+      </span>
+      <div class="dlg-headings">
+        <span id="helpTitle" class="dlg-title">How to use</span>
+        <span class="helpSubtitle">Every feature, sorted by what you want to do</span>
+      </div>
+      <div class="helpFilterWrap">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/>
+          <line x1="16.5" y1="16.5" x2="21" y2="21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <input id="helpFilter" class="field" type="search" placeholder="Find a topic&hellip;" autocomplete="off" spellcheck="false" aria-label="Find a topic in the guide">
+      </div>
+      <button class="btn btn-ghost btn-icon dlg-close" type="button" aria-label="Close">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+          <path d="M6 6 18 18M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+    <div class="helpLayout">
+      <nav id="helpNav" class="helpNav" aria-label="Guide topics"></nav>
+      <div id="helpContent" class="helpContent">
+        <div id="helpEmpty" class="helpEmpty" hidden>
+          <p>No topic mentions &ldquo;<span id="helpEmptyQuery"></span>&rdquo;.</p>
+          <button id="helpEmptyClear" class="btn" type="button">Show all topics</button>
+        </div>
+      </div>
+    </div>
+    <div id="helpLightbox" class="helpLightbox" tabindex="-1" hidden title="Click to close">
+      <img id="helpLightboxImg" alt="">
+      <div id="helpLightboxCaption" class="helpLightboxCaption"></div>
+    </div>
+  </div>
+</dialog>
+
 <script src="vendor/leaflet.js"></script>
 <!-- ui.js first: every feature script below builds its chrome from it. -->
 <script src="analytics.js"></script>
@@ -887,6 +944,7 @@
 <script src="bottleneck_finder.js"></script>
 <script src="site_finder.js"></script>
 <script src="tools.js"></script>
+<script src="help.js"></script>
 <script src="data.js"></script>
 </body>
 </html>

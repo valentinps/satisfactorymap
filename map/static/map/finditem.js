@@ -226,6 +226,13 @@ var FindItem = {};
   );
 
   // tools.js loads after this file, so resolve Tools at click time.
+  var HELP_ICON_URL = "data:image/svg+xml," + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="26" height="26">' +
+    '<circle cx="12" cy="12" r="9" fill="none" stroke="#8ab4f8" stroke-width="1.8"/>' +
+    '<path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.8" fill="none" stroke="#8ab4f8" stroke-width="1.8" stroke-linecap="round"/>' +
+    '<circle cx="12" cy="17.2" r="1.1" fill="#8ab4f8"/></svg>'
+  );
+
   function openTool(id) {
     return function() {
       if (window.Tools) {
@@ -235,6 +242,18 @@ var FindItem = {};
   }
 
   var TOOL_ENTRIES = [
+    {
+      // Not a map tool, but the same kind of entry: something to open. The
+      // label carries "help" and "guide" so either word finds it.
+      kind: "tool",
+      label: "How to use (help & guide)",
+      iconUrl: HELP_ICON_URL,
+      open: function() {
+        if (window.Help) {
+          Help.open();
+        }
+      },
+    },
     {
       kind: "tool",
       label: "Optimal network finder (EMST)",
