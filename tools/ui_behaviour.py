@@ -45,6 +45,22 @@ def pickSave(explicit):
     sys.exit("No save in map/uploads/ -- pass --save (see tools/fetch_test_saves.py).")
 
 
+def runFallback(browser):
+    """The blank state the dock falls back to when the vanilla world cannot be
+    built: the WASM package is blocked, so the static payload request fails."""
+    page = browser.new_page(viewport={"width": 1600, "height": 900})
+    page.route("**/pkg/**", lambda route: route.abort())
+    page.goto("http://localhost:%d/index.html" % PORT)
+    page.wait_for_timeout(3000)
+    check("fallback: empty state shown", page.is_visible("#dockEmptyState"))
+    check("fallback: nav header hidden", not page.is_visible("#categoryNavHeader"))
+    # The old layout reserved the altitude rail's width unconditionally, which
+    # showed as a dead black strip beside the map with nothing loaded.
+    check("fallback: tool dock takes no width", page.evaluate(
+        "Math.round(document.getElementById('toolDock').getBoundingClientRect().width)") == 0)
+    page.close()
+
+
 def run(page, save):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -55,21 +71,31 @@ def run(page, save):
     page.goto("http://localhost:%d/index.html" % PORT)
     page.wait_for_timeout(1500)
 
-    # ---- Empty state ---------------------------------------------------------
+    # ---- Before any save: the vanilla world --------------------------------
+    # With no save loaded the app shows the default world (resource nodes,
+    # collectables, caves...; see data.js's showNoSaveWorld), so the dock is
+    # already populated. The blank fallback, for when that payload cannot be
+    # built, is checked separately (runFallback).
     check("no JS errors on load", not errors, errors[:3])
-    check("empty state shown", page.is_visible("#dockEmptyState"))
-    check("nav header hidden while empty", not page.is_visible("#categoryNavHeader"))
-    # The old layout reserved the altitude rail's width unconditionally, which
-    # showed as a dead black strip beside the map before any save was loaded.
-    check("tool dock takes no width when empty", page.evaluate(
-        "Math.round(document.getElementById('toolDock').getBoundingClientRect().width)") == 0)
+    page.wait_for_function(
+        "document.querySelectorAll('.categoryNavRow').length > 0", timeout=60000)
+    page.wait_for_timeout(500)
+    check("vanilla world listed before a save", page.locator(".categoryNavRow").count() > 0)
+    check("empty state hidden with the vanilla world", not page.is_visible("#dockEmptyState"))
+    check("nav header shown with the vanilla world", page.is_visible("#categoryNavHeader"))
+    check("no Unload button without a save", not page.is_visible("#clearSaveBtn"))
+    check("altitude rail docked for the vanilla world", page.is_visible("#altitudePanel"))
 
     print("loading %s ..." % os.path.basename(save))
     page.set_input_files("#uploadFileInput", save)
+    # Wait for the SAVE, not just any bucket: the vanilla world's buckets are
+    # already there, so "buckets.length > 0" would pass before parsing starts.
     page.wait_for_function(
-        "window.MapApp && MapApp.layer && MapApp.layer.buckets && MapApp.layer.buckets.length > 0",
+        "window.MapApp && MapApp.currentFile && MapApp.layer && MapApp.layer.buckets "
+        "&& MapApp.layer.buckets.some(b => b.key.indexOf('building:') === 0) "
+        "&& document.getElementById('saveDetailsToggle').style.display !== 'none'",
         timeout=300000)
-    page.wait_for_timeout(3000)
+    page.wait_for_timeout(1500)
 
     check("empty state hidden after load", not page.is_visible("#dockEmptyState"))
     check("nav header shown after load", page.is_visible("#categoryNavHeader"))
@@ -356,6 +382,7 @@ def main():
             browser = p.chromium.launch(channel="chrome", headless=not args.headed)
             page = browser.new_page(viewport={"width": 1600, "height": 900})
             run(page, save)
+            runFallback(browser)
             browser.close()
     finally:
         if server:
