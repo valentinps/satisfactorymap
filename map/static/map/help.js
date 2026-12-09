@@ -23,7 +23,7 @@ var Help = {};
   // name -> [width, height] of help/<name>.webp (tools/help_shots.py output).
   var IMAGES = {
     "altitude": [700, 1638], "bottlenecks": [1400, 911], "box-select": [1400, 729],
-    "building-modal": [900, 1228], "context-menu": [728, 732], "copy-paste-panel": [700, 731],
+    "building-modal": [900, 1228], "context-menu": [728, 814], "copy-paste-panel": [700, 731],
     "depot": [900, 1081], "download-save": [560, 342], "editor-toolbar": [1000, 193],
     "item-highlight": [1400, 962], "item-modal": [900, 1081], "layer-detail": [562, 1100],
     "layers": [562, 1340], "load-save": [560, 244], "measure": [1400, 911], "move": [1400, 962],
@@ -218,9 +218,10 @@ var Help = {};
           ],
           tips: [
             "The same menu has <b>Move</b>, <b>Copy</b>, <b>Delete</b> and <b>Paste here</b>. See <a data-help-link=\"edit-basics\">Editing your save</a>.",
-            "Right-clicking empty ground opens a menu with only <b>Paste here</b>.",
+            "<b>Copy coordinates</b>, at the top of every right-click menu, copies the X, Y of the clicked spot in meters. The cursor's position is always shown in the bottom-right corner, above the license line.",
+            "Right-clicking empty ground opens a menu with only <b>Copy coordinates</b> and <b>Paste here</b>.",
           ],
-          keywords: "right click context menu hide object layer category restore hidden",
+          keywords: "right click context menu hide object layer category restore hidden coordinates cursor position copy xy meters",
         },
       ],
     },

@@ -68,11 +68,28 @@ var ContextMenu = {};
     return true;
   }
 
+  // "Copy coordinates" -- the world X, Y (meters) of the clicked point, on
+  // every menu (object or empty map). See coords.js.
+  function addCopyCoordsItem(clientX, clientY) {
+    var m = Coords.metersAtClient(clientX, clientY);
+    if (!m) {
+      return;
+    }
+    var text = Coords.format(m);
+    addItem("Copy coordinates (" + text + ")", function() {
+      Coords.copyText(text).then(function(ok) {
+        Coords.flash(ok ? "Copied " + text : "Copy failed");
+      });
+    });
+    menu.appendChild(el("div", "contextMenuDivider"));
+  }
+
   // hit may be null: a right-click on empty map opens a paste-only menu --
   // with a disabled hint when nothing was copied yet, so the gesture is
   // never silently dead (see selection.js).
   ContextMenu.show = function(clientX, clientY, hit) {
     menu.innerHTML = "";
+    addCopyCoordsItem(clientX, clientY);
     if (!hit) {
       if (!addPasteItem(clientX, clientY)) {
         var hint = el("div", "contextMenuItem contextMenuItemDisabled", "Paste here (copy something first)");

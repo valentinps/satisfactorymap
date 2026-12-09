@@ -903,6 +903,27 @@ button:focus-visible, select:focus-visible, input[type="checkbox"]:focus-visible
   text-decoration: underline;
 }
 
+/* Cursor X/Y readout (coords.js) -- same quiet pill as the attribution
+   line it sits on top of, in tabular figures so the numbers don't jitter
+   sideways as the cursor moves. */
+.leaflet-container .coordReadout {
+  background: rgba(19, 21, 25, 0.72);
+  color: var(--muted);
+  font-family: var(--font);
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
+  padding: 2px 9px;
+  margin: 0;
+  border-radius: var(--r-sm) 0 0 0;
+  white-space: pre;
+  pointer-events: auto;
+  cursor: default;
+}
+
+.leaflet-container .coordReadout.coordReadoutFlash {
+  color: var(--text-bright);
+}
+
 @media (prefers-reduced-motion: reduce) {
   #sidebar, #categoryDetailColumn { transition: none; }
 }

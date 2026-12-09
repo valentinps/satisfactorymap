@@ -2313,6 +2313,7 @@ var MapApp = {};
         ' &middot; &copy; 2026 valentinps &middot; ' +
         '<a href="https://github.com/valentinps/satisfactorymap/blob/main/LICENSE" target="_blank" rel="noopener">AGPL-3.0</a>')
       .addTo(map);
+    Coords.attach(map); // Cursor X/Y readout, stacked between the attribution and the zoom buttons (coords.js).
     L.control.zoom({ position: "bottomright" }).addTo(map);
 
     var mapSize = 8192;
