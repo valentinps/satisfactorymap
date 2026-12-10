@@ -9,7 +9,7 @@
     "SC_Inverted": "Foundation",
     "SC_QuatPipes": "Foundation"
   },
-  "_comment2": "The three class-level sections below cover buildables that are NOT in buildingCategories.json at all (they aren't build-menu entries: they come attached to something else, or their descriptor link is broken in Docs.json) and would otherwise land in the catch-all 'Unknown' category as bare red dots. classCategories values are DISPLAY labels [category, subcategory], not Sub_*/SC_* ids -- these classes bypass the internal id tree entirely (a classCategories entry also wins over buildingCategories.json when the class exists there, e.g. the HUB regrouping below). classFootprintsMeters is [widthMeters, depthMeters] (actor-local X/Y spans) for classes with no usable size data in buildings.json; values were measured from comparable buildables' clearance boxes or the wiki. hiddenClasses (short ClassName) are dropped from the map payload entirely: pure clutter with no informational value (path nodes, sign poles, the pipeline flow indicator, the personnel elevator's moving cabin, and BUILD_Potty_mk1_C -- the toilet actor is only ever spawned BY something the player placed: the HUB's built-in one, the SPWN's attached one, and on old experimental-branch saves glitched stacks of session-respawned duplicates with no surviving parent actor at all. The HUB and SPWN buildings themselves are what the map shows).",
+  "_comment2": "The three class-level sections below cover buildables that are NOT in buildingCategories.json at all (they aren't build-menu entries: they come attached to something else, or their descriptor link is broken in Docs.json) and would otherwise land in the catch-all 'Unknown' category as bare red dots. classCategories values are DISPLAY labels [category, subcategory], not Sub_*/SC_* ids -- these classes bypass the internal id tree entirely (a classCategories entry also wins over buildingCategories.json when the class exists there, e.g. the HUB regrouping below). classFootprintsMeters is [widthMeters, depthMeters] (actor-local X/Y spans), optionally followed by the box center's actor-local X/Y offset in meters, for classes with no usable size data in buildings.json (or whose clearance box doesn't match the model: the Street Light's covers only its pole, the Resource Well Pressurizer's is narrower than the machine); values were measured from comparable buildables' clearance boxes, the wiki, or the model's own bounds. hiddenClasses (short ClassName) are dropped from the map payload entirely: pure clutter with no informational value (path nodes, sign poles, the pipeline flow indicator, the personnel elevator's moving cabin, and BUILD_Potty_mk1_C -- the toilet actor is only ever spawned BY something the player placed: the HUB's built-in one, the SPWN's attached one, and on old experimental-branch saves glitched stacks of session-respawned duplicates with no surviving parent actor at all. The HUB and SPWN buildings themselves are what the map shows).",
   "classCategories": {
     "Build_TradingPost_C": ["Special", "The HUB"],
     "Build_HubTerminal_C": ["Special", "The HUB"],
@@ -31,6 +31,8 @@
   },
   "classFootprintsMeters": {
     "Build_HubTerminal_C": [5.0, 3.0],
+    "Build_StreetLight_C": [0.7, 9.1, 0.0, 2.48],
+    "Build_FrackingSmasher_C": [19.6, 18.4, 0.0, -1.34],
     "Build_WorkBenchIntegrated_C": [4.0, 6.0],
     "Build_StorageIntegrated_C": [1.0, 1.6],
     "Build_GeneratorIntegratedBiomass_C": [4.0, 4.0],

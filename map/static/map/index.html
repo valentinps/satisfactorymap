@@ -178,6 +178,17 @@
            any sidebar checkbox at all. -->
       <button id="resetHiddenButton" class="btn btn-sm btn-block" type="button" style="display:none"></button>
       <div id="categoryNavColumn"></div>
+      <!-- How buildings draw (webgl_layer.js's MapApp.setRenderMode): flat
+           boxes, top-down sprites, or sprites once zoomed in. Shown with the
+           category list once a save is loaded (filters.js). -->
+      <div id="renderModeBar" style="display:none">
+        <div class="kicker">Buildings</div>
+        <div id="renderModes" class="segmented" role="group" aria-label="Building render mode">
+          <button class="btn renderModeBtn" type="button" data-mode="simple" title="Flat boxes at every zoom">Simple</button>
+          <button class="btn renderModeBtn" type="button" data-mode="sprite" title="Top-down building images at every zoom">Sprites</button>
+          <button class="btn renderModeBtn" type="button" data-mode="auto" title="Boxes when zoomed out, building images when zoomed in">Auto</button>
+        </div>
+      </div>
       <!-- Shown until a save is loaded (filters.js hides it): otherwise the
            category list is empty and the dock reads as a broken panel. -->
       <div id="dockEmptyState">
@@ -442,6 +453,19 @@
     <span id="activeFilterLabel"></span>
     <button id="activeFilterDetails" class="btn btn-sm" type="button" title="Show the full list again">Details</button>
     <button id="activeFilterClear" class="btn btn-sm" type="button" title="Remove this filter and restore every layer that was visible before">Clear filter</button>
+  </div>
+
+  <!-- "Bottleneck markers are up" (bottleneck.js): the amber/red line trace
+       and warning pins otherwise stay until another line is shown or the save
+       reloads. Sits under the filter banner when both are showing. -->
+  <div id="bottleneckBanner" style="display:none">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+      <path d="M12 3 22 20H2Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+      <line x1="12" y1="9" x2="12" y2="14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="12" cy="17" r="1" fill="currentColor"/>
+    </svg>
+    <span id="bottleneckBannerLabel">Bottleneck shown</span>
+    <button id="bottleneckBannerHide" class="btn btn-sm" type="button" title="Remove the bottleneck markers from the map">Hide bottlenecks</button>
   </div>
 
   <!-- Shown after a rectangle selection: the count plus what can be done with

@@ -1529,6 +1529,8 @@ var Filters = {};
           "vehiclebox:" + vehicleType.typePath, vehicleType.label, VEHICLE_COLOR, vehicleType.points,
           "rect", 4, vehicleType.ids, "server", null, vehicleType.footprintPixels);
         boxBucket.excludeFromSelection = true;
+        // Its sprite in the building atlas: "/Game/.../BP_Truck.BP_Truck_C" -> "BP_Truck_C".
+        boxBucket.spriteClass = vehicleType.typePath.slice(vehicleType.typePath.lastIndexOf(".") + 1);
         // The road/rail a vehicle drives on sits at essentially the
         // vehicle's own altitude -- without this clearance the path line
         // always won the hover along the box's whole midline (see hitTest's
@@ -1583,45 +1585,70 @@ var Filters = {};
     }
     var pinPoints = [];
     var pinIds = [];
-    var carPoints = [];
-    var carIds = [];
+    // Locomotives and freight cars go in separate boxes buckets -- same box
+    // size, but each kind has its own sprite, and sprites are per bucket.
+    var groups = {
+      locomotive: { points: [], ids: [], pinIndexByCar: {} },
+      wagon: { points: [], ids: [], pinIndexByCar: {} },
+    };
     var carHighlightsByTrainId = {};
-    var pinIndexByLeadCarIndex = {};
     trains.consists.forEach(function(consist, consistIndex) {
       pinPoints.push(consist.pin[0], consist.pin[1], consist.pin[2]);
       pinIds.push(consist.id);
-      // The pin sits at the consist's lead car (see sav_map_data.collectTrains).
-      pinIndexByLeadCarIndex[carIds.length] = consistIndex;
-      var indices = [];
+      var members = [];
       for (var i = 0; i < consist.cars.ids.length; i++) {
-        indices.push(carIds.length + i);
+        var kind = (consist.cars.kinds || [])[i] || "";
+        var group = /locomotive/i.test(kind) ? groups.locomotive : groups.wagon;
+        var carIndex = group.ids.length;
+        // The pin sits at the consist's lead car (see sav_map_data.collectTrains).
+        if (i === 0) {
+          group.pinIndexByCar[carIndex] = consistIndex;
+        }
+        members.push({ group: group, index: carIndex });
+        group.ids.push(consist.cars.ids[i]);
+        for (var p = 0; p < 4; p++) {
+          group.points.push(consist.cars.points[i * 4 + p]);
+        }
       }
-      carHighlightsByTrainId[consist.id] = indices;
-      carIds = carIds.concat(consist.cars.ids);
-      for (var p = 0; p < consist.cars.points.length; p++) {
-        carPoints.push(consist.cars.points[p]);
-      }
+      carHighlightsByTrainId[consist.id] = members;
     });
     var url = VEHICLE_ICON_BASE + "Train.png";
-    var carsBucket = makePointBucket(
-      "trainCars", "Train Car", VEHICLE_COLOR, carPoints, "rect", 4, carIds,
-      "server", null, trains.carFootprintPixels);
-    // Same reasoning as the road vehicles' boxes above: the rail under a car
-    // registers at the car's own altitude, and it must not steal the hover.
-    carsBucket.lineHitClearanceM = 5;
+    function carsBucketFor(group, key, label, spriteClass) {
+      var b = makePointBucket(
+        key, label, VEHICLE_COLOR, group.points, "rect", 4, group.ids,
+        "server", null, trains.carFootprintPixels);
+      b.spriteClass = spriteClass;
+      // Same reasoning as the road vehicles' boxes above: the rail under a
+      // car registers at the car's own altitude, and it must not steal the hover.
+      b.lineHitClearanceM = 5;
+      group.bucket = b;
+      return b;
+    }
+    var locoBucket = carsBucketFor(groups.locomotive, "trainCars", "Locomotive", "BP_Locomotive_C");
+    var wagonBucket = carsBucketFor(groups.wagon, "trainCars:wagon", "Freight Car", "BP_FreightWagon_C");
+    var indicesById = {};
+    Object.keys(carHighlightsByTrainId).forEach(function(id) {
+      indicesById[id] = carHighlightsByTrainId[id].map(function(m) {
+        return { bucket: m.group.bucket, index: m.index };
+      });
+    });
     var pinBucket = makeIconBucket(
       "trains", "Train", VEHICLE_COLOR, pinPoints, pinIds, "server", null, url, 1, VEHICLE_COLOR);
     // The pin is the abstract consist actor; its cars (selectable above) are
     // the physical objects, so counting both would double-count every train.
     pinBucket.excludeFromSelection = true;
-    pinBucket.trainCarHighlights = { bucket: carsBucket, indicesById: carHighlightsByTrainId };
+    // { id: [{bucket, index}] }: a train's cars across both car buckets.
+    pinBucket.trainCarHighlights = { indicesById: indicesById };
     // Highlighting a LEAD car's box would otherwise swallow the train's pin
     // sitting on it (non-lead cars have no pin of their own -- the sparse
     // map leaves them undefined, which _redrawHighlight skips).
-    carsBucket.companionPinBucket = pinBucket;
-    carsBucket.companionPinIndexByPoint = pinIndexByLeadCarIndex;
+    [groups.locomotive, groups.wagon].forEach(function(group) {
+      group.bucket.companionPinBucket = pinBucket;
+      group.bucket.companionPinIndexByPoint = group.pinIndexByCar;
+    });
     return { label: "Train", count: trains.consists.length, color: VEHICLE_COLOR,
-             buckets: [carsBucket, pinBucket], iconUrl: url };
+             buckets: [locoBucket, wagonBucket].filter(function(b) { return b.ids.length > 0; }).concat([pinBucket]),
+             iconUrl: url };
   }
 
   // ---- Building categories (from game_data/generated/buildingCategories.json, plus Unknown) ----
@@ -1899,7 +1926,37 @@ var Filters = {};
     if (header) {
       header.style.display = empty ? "none" : "";
     }
+    // The 2D fallback renderer has no sprites: no choice to offer there.
+    var modeBar = document.getElementById("renderModeBar");
+    if (modeBar) {
+      modeBar.style.display = empty || !MapApp.setRenderMode ? "none" : "";
+      syncRenderModeButtons();
+    }
   }
+
+  // Simple / Sprites / Auto (webgl_layer.js keeps and stores the choice).
+  function syncRenderModeButtons() {
+    var mode = MapApp.getRenderMode ? MapApp.getRenderMode() : "auto";
+    var buttons = document.querySelectorAll(".renderModeBtn");
+    for (var i = 0; i < buttons.length; i++) {
+      var on = buttons[i].getAttribute("data-mode") === mode;
+      buttons[i].classList.toggle("active", on);
+      buttons[i].setAttribute("aria-pressed", on ? "true" : "false");
+    }
+  }
+  (function wireRenderModes() {
+    var bar = document.getElementById("renderModes");
+    if (!bar) {
+      return;
+    }
+    bar.addEventListener("click", function(e) {
+      var btn = e.target.closest(".renderModeBtn");
+      if (btn && MapApp.setRenderMode) {
+        MapApp.setRenderMode(btn.getAttribute("data-mode"));
+        syncRenderModeButtons();
+      }
+    });
+  })();
 
   Filters.build = function(payload) {
     // Bottleneck markers belong to the save being replaced -- and clearing

@@ -7,6 +7,10 @@ Pillow>=10,<12
 # or run the site.
 numpy>=1.24
 scipy>=1.10
+# moderngl: offline game-data extraction only (bake_building_sprites.py
+# renders the top-down building sprites from the FModel export with a
+# standalone OpenGL context). Not needed to build or run the site.
+moderngl>=5.8
 # Playwright: browser-driven tooling only (tools/benchmark.py,
 # tools/e2e_editor.py). Install its browser with `playwright install chromium`
 # or use the system Chrome channel. Not needed to build or run the site.

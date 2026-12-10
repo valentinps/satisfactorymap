@@ -85,6 +85,91 @@
   // (Rects carry an explicit hidden byte instead; their instance slot is
   // easy to patch because the build keeps a slot->point map anyway.)
   var HIDDEN_Z = 3e38;
+  // Building sprites (top-down renders baked by game_data/extractors/
+  // bake_building_sprites.py into icons/sprites/): a rect whose class has
+  // one is textured with it once the zoom reaches SPRITE_MIN_SCALE screen px
+  // per map px, fully by SPRITE_FULL_SCALE -- the same zoom for every
+  // building, whatever its size (a map px is ~0.92 m). Each sprite is framed on exactly the
+  // rect the map draws, so it only ever paints inside the existing hitbox.
+  // Textured pixels draw at SPRITE_ALPHA, more opaque than RECT_ALPHA:
+  // photographic detail washes out at 0.55. ?sprites=0 turns them off.
+  var SPRITE_MIN_SCALE = 1.0;
+  var SPRITE_FULL_SCALE = 1.8;
+  var SPRITE_ALPHA = 0.92;
+  var SPRITE_URL = "icons/sprites/buildings";
+  // Render mode, the sidebar's Simple / Sprites / Auto choice (filters.js):
+  // "simple" keeps flat boxes, "sprite" textures every rect with a sprite at
+  // any zoom, "auto" fades sprites in by zoom. Remembered across visits.
+  var RENDER_MODE_KEY = "smapRenderMode";
+  var RENDER_MODES = { simple: 0, sprite: 1, auto: 2 };
+  var _renderMode = "auto";
+  try {
+    var storedMode = localStorage.getItem(RENDER_MODE_KEY);
+    if (RENDER_MODES.hasOwnProperty(storedMode)) {
+      _renderMode = storedMode;
+    }
+  } catch (e) { /* blocked storage: default */ }
+  MapApp.getRenderMode = function() { return _renderMode; };
+  MapApp.setRenderMode = function(mode) {
+    if (!RENDER_MODES.hasOwnProperty(mode) || mode === _renderMode) {
+      return;
+    }
+    _renderMode = mode;
+    try { localStorage.setItem(RENDER_MODE_KEY, mode); } catch (e) { /* session only */ }
+    var layer = MapApp.layer;
+    if (layer && layer._scheduleRender) {
+      layer._scheduleRender();
+    }
+    if (layer && layer.requestHighlightRedraw && layer._map) {
+      layer.requestHighlightRedraw();
+    }
+  };
+  // One fetch per page; every layer instance (the 2D fallback swap creates
+  // a fresh one) shares it. null until settled; {img, sprites} or false.
+  var _spriteAtlas = null;
+  var _spriteAtlasWaiters = [];
+  function _loadSpriteAtlas(onReady) {
+    if (_spriteAtlas !== null) {
+      onReady(_spriteAtlas);
+      return;
+    }
+    _spriteAtlasWaiters.push(onReady);
+    if (_spriteAtlasWaiters.length > 1) {
+      return;
+    }
+    function settle(value) {
+      _spriteAtlas = value;
+      var waiters = _spriteAtlasWaiters;
+      _spriteAtlasWaiters = [];
+      for (var i = 0; i < waiters.length; i++) waiters[i](value);
+    }
+    if (_queryParam("sprites") === "0" || typeof fetch !== "function") {
+      settle(false);
+      return;
+    }
+    // Optional asset: builds against a game-data archive without it simply
+    // keep the flat rects.
+    fetch(SPRITE_URL + ".json").then(function(r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.json();
+    }).then(function(meta) {
+      var img = new Image();
+      img.onload = function() { settle({ img: img, sprites: meta.sprites || {} }); };
+      img.onerror = function() { settle(false); };
+      img.src = SPRITE_URL + ".png";
+    }).catch(function() { settle(false); });
+  }
+  // "building:/Game/.../Build_Foo.Build_Foo_C" -> "Build_Foo_C"
+  function _bucketClassName(bucket) {
+    if (bucket && bucket.spriteClass) {
+      return bucket.spriteClass; // vehicles and train cars (filters.js)
+    }
+    var key = bucket && bucket.key;
+    if (typeof key !== "string" || key.indexOf("building:") !== 0) {
+      return null;
+    }
+    return key.slice(key.lastIndexOf(".") + 1);
+  }
 
   function _queryParam(name) {
     var m = new RegExp("[?&]" + name + "=([^&]*)").exec(window.location.search);
@@ -185,7 +270,12 @@
     COMMON_UNIFORMS,
     "uniform sampler2D u_visibility;",
     "uniform float u_outlinePass;", // 0: fills; 1: band-only re-draw (see _renderFrame)
+    // Per-bucket atlas rect (u0, v0, u1, v1); u1 <= u0 means no sprite.
+    "uniform sampler2D u_spriteRects;",
+    "uniform float u_spritesOn;",
     "flat out vec4 v_color;",
+    "out vec2 v_spriteUV;",
+    "flat out float v_spriteMix;",
     // Outline plumbing (see RECT_FS): the fragment's position and the rect's
     // half extents in the rect's OWN frame, screen px. Interpolating the
     // per-corner values gives exact local coordinates (the quad is an affine
@@ -196,6 +286,8 @@
     PROJECT_FN,
     "void main() {",
     "  float vis = texelFetch(u_visibility, ivec2(int(a_bucketIdx + 0.5), 0), 0).r;",
+    "  v_spriteUV = vec2(0.0);",
+    "  v_spriteMix = 0.0;",
     "  if (a_hidden > 0.5 || vis < 0.5 || a_pos.z < u_altRange.x || a_pos.z > u_altRange.y) {",
     "    gl_Position = CULLED; v_color = vec4(0.0); v_localPx = vec2(0.0); v_halfPx = vec2(" + OUTLINE_OFF + "); return;",
     "  }",
@@ -215,10 +307,22 @@
     "    vec2 unit = vec2(float((flags >> 1) & 1) * 2.0 - 1.0, float((flags >> 2) & 1) * 2.0 - 1.0);",
     "    if (max(halfScreen.x, halfScreen.y) * 2.0 < " + SMALL_RECT_SCREEN_PX.toFixed(1) + ") {",
     "      corner = unit * (max(halfScreen, vec2(" + MIN_HALF_PX + ")) / absScale);",
-    "    } else if (min(halfScreen.x, halfScreen.y) * 2.0 >= " + RECT_OUTLINE_MIN_PX.toFixed(1) + ") {",
-    "      outlined = true;",
-    "      v_localPx = unit * halfScreen;",
-    "      v_halfPx = halfScreen;",
+    "    } else {",
+    "      if (min(halfScreen.x, halfScreen.y) * 2.0 >= " + RECT_OUTLINE_MIN_PX.toFixed(1) + ") {",
+    "        outlined = true;",
+    "        v_localPx = unit * halfScreen;",
+    "        v_halfPx = halfScreen;",
+    "      }",
+    // Corner (-,-) samples the sprite's first column/row: actor-X minimum,
+    // actor-Y MAXIMUM. The corner order bakes local +d to actor -Y (the map's
+    // flipped Y; see _buildRectStream), and the bake writes row 0 = Y max,
+    // so unit (+1,+1) lands on the last column and row.
+    "      vec4 sr = texelFetch(u_spriteRects, ivec2(int(a_bucketIdx + 0.5), 0), 0);",
+    "      if (u_spritesOn > 0.5 && sr.z > sr.x) {",
+    "        v_spriteUV = mix(sr.xy, sr.zw, unit * 0.5 + 0.5);",
+    // u_spritesOn: 1 = always (Sprites mode), 2 = by zoom (Auto).
+    "        v_spriteMix = u_spritesOn > 1.5 ? smoothstep(" + SPRITE_MIN_SCALE.toFixed(2) + ", " + SPRITE_FULL_SCALE.toFixed(2) + ", absScale.x) : 1.0;",
+    "      }",
     "    }",
     "  }",
     // The outline pass collapses band-less quads (small/tilted/too-zoomed-
@@ -232,7 +336,8 @@
     "}",
   ].join("\n");
 
-  // Fill fragments are the plain flat color; with u_outlinePass set the
+  // Fill fragments are the plain flat color (or, zoomed in, the building's
+  // sprite with no box behind it); with u_outlinePass set the
   // same program instead draws ONLY a ~1px darkened band along each box
   // edge -- the same "slight outline" the 2D paths stroke (map.js
   // _outlineColor), so grid-adjacent same-color buildings read as
@@ -249,7 +354,10 @@
     "flat in vec4 v_color;",
     "in vec2 v_localPx;",
     "flat in vec2 v_halfPx;",
+    "in vec2 v_spriteUV;",
+    "flat in float v_spriteMix;",
     "uniform float u_outlinePass;",
+    "uniform sampler2D u_atlas;",
     "out vec4 outColor;",
     "void main() {",
     "  if (u_outlinePass > 0.5) {",
@@ -259,9 +367,21 @@
     // only ever draws on the TOPMOST building, so it can't stack or bleed
     // -- and a building drawn over a foundation needs the extra contrast
     // against its own fill-over-fill background to read at all.
-    "    if (t <= 0.004) { discard; }",               // interior: keep the fill as-is
-    "    float a = 0.7 * t;",
+    // Sprite-textured rects get no box border: the building's own
+    // silhouette is the outline.
+    "    float a = 0.7 * t * (1.0 - v_spriteMix);",
+    "    if (a <= 0.003) { discard; }",               // interior: keep the fill as-is
     "    outColor = vec4(v_color.rgb * 0.65 * a, a);", // premultiplied
+    "  } else if (v_spriteMix > 0.0) {",
+    // The box fades out as the sprite (straight alpha) fades in: once
+    // textured, only the building's own pixels draw -- gaps between its
+    // parts show what's underneath. Discarding empty texels also keeps them
+    // out of the depth buffer, so the outline pass still finds the
+    // buildings below them.
+    "    vec4 s = texture(u_atlas, v_spriteUV);",
+    "    float a = mix(v_color.a, " + SPRITE_ALPHA.toFixed(2) + " * s.a, v_spriteMix);",
+    "    if (a <= 0.003) { discard; }",
+    "    outColor = vec4(mix(v_color.rgb, s.rgb, v_spriteMix) * a, a);", // premultiplied
     "  } else {",
     "    outColor = vec4(v_color.rgb * v_color.a, v_color.a);", // premultiplied
     "  }",
@@ -386,7 +506,7 @@
     var uniforms = {};
     var names = ["u_anchorMap", "u_anchorScreen", "u_scale", "u_viewport",
                  "u_altRange", "u_zRange", "u_visibility", "u_color", "u_radiusPx",
-                 "u_outlinePass"];
+                 "u_outlinePass", "u_spriteRects", "u_spritesOn", "u_atlas"];
     for (var i = 0; i < names.length; i++) {
       uniforms[names[i]] = gl.getUniformLocation(prog, names[i]);
     }
@@ -466,6 +586,10 @@
       this._indexQuadCapacity = 0;
       this._visTexture = null;
       this._visTexData = new Uint8Array(VIS_TEX_WIDTH);
+      this._spriteRectTexture = null; // RGBA32F, VIS_TEX_WIDTH x 1: per-bucket atlas rect
+      this._atlasTexture = null;
+      this._atlas = null;             // the shared _spriteAtlas once uploaded here
+      this._spriteRectsDirty = true;
       this._hiddenEpoch = 0;
       this._dpr = 1;
     },
@@ -659,6 +783,40 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); // 1-byte rows for the R8 uploads
 
+      this._spriteRectTexture = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, this._spriteRectTexture);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, VIS_TEX_WIDTH, 1, 0, gl.RGBA, gl.FLOAT, new Float32Array(VIS_TEX_WIDTH * 4));
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      // Placeholder until the atlas arrives (or forever, without one): the
+      // sampler must always have a complete texture behind it.
+      this._atlasTexture = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, this._atlasTexture);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+      var self = this;
+      _loadSpriteAtlas(function(atlas) {
+        if (!atlas || self._gl !== gl || gl.isContextLost()) {
+          return;
+        }
+        gl.bindTexture(gl.TEXTURE_2D, self._atlasTexture);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas.img);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        var aniso = gl.getExtension("EXT_texture_filter_anisotropic");
+        if (aniso) {
+          gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT,
+                           Math.min(4, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+        }
+        self._atlas = atlas;
+        self._spriteRectsDirty = true;
+        self._requestHighlightRedrawSafe();
+        self._scheduleRender();
+      });
+
       gl.enable(gl.BLEND);
       // Premultiplied source-over: shaders emit rgb already scaled by alpha
       // (see RECT_FS/FLAT_FS/CIRCLE_FS), so one factor pair is exact for
@@ -727,6 +885,9 @@
       }
       if (this._indexBuffer) { gl.deleteBuffer(this._indexBuffer); this._indexBuffer = null; this._indexQuadCapacity = 0; }
       if (this._visTexture) { gl.deleteTexture(this._visTexture); this._visTexture = null; }
+      if (this._spriteRectTexture) { gl.deleteTexture(this._spriteRectTexture); this._spriteRectTexture = null; }
+      if (this._atlasTexture) { gl.deleteTexture(this._atlasTexture); this._atlasTexture = null; }
+      this._atlas = null;
       this._gl = null;
     },
 
@@ -1558,6 +1719,51 @@
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, VIS_TEX_WIDTH, 1, gl.RED, gl.UNSIGNED_BYTE, data);
     },
 
+    _requestHighlightRedrawSafe: function() {
+      if (this._map && this.requestHighlightRedraw) {
+        this.requestHighlightRedraw();
+      }
+    },
+
+    // For map.js's hover highlight: {img, rect: [x, y, w, h]} when this
+    // instance of the bucket draws as a sprite at the given zoom (screen px
+    // per map px) -- the same test RECT_VS makes -- else null.
+    spriteFor: function(bucket, scale) {
+      var atlas = this._atlas;
+      if (!atlas || !bucket.footprintPixels || _renderMode === "simple" ||
+          (_renderMode === "auto" && scale < SPRITE_MIN_SCALE)) {
+        return null;
+      }
+      var rect = atlas.sprites[_bucketClassName(bucket)];
+      return rect ? { img: atlas.img, rect: rect } : null;
+    },
+
+    // Per-bucket atlas rects, indexed by the same baked ordinal as the
+    // visibility texture. Rebuilt when the rect stream or the atlas changes.
+    _updateSpriteRects: function() {
+      var gl = this._gl;
+      var data = new Float32Array(VIS_TEX_WIDTH * 4);
+      var list = this._rectBucketList;
+      var atlas = this._atlas;
+      if (list && atlas) {
+        var w = atlas.img.naturalWidth, h = atlas.img.naturalHeight;
+        // Ordinals past the last slot share it (see VIS_TEX_WIDTH): no sprite there.
+        var n = Math.min(list.length, list.length > VIS_TEX_WIDTH ? VIS_TEX_WIDTH - 1 : VIS_TEX_WIDTH);
+        for (var b = 0; b < n; b++) {
+          var r = atlas.sprites[_bucketClassName(list[b])];
+          if (r && list[b].footprintPixels) {
+            data[b * 4] = r[0] / w;
+            data[b * 4 + 1] = r[1] / h;
+            data[b * 4 + 2] = (r[0] + r[2]) / w;
+            data[b * 4 + 3] = (r[1] + r[3]) / h;
+          }
+        }
+      }
+      gl.bindTexture(gl.TEXTURE_2D, this._spriteRectTexture);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, VIS_TEX_WIDTH, 1, gl.RGBA, gl.FLOAT, data);
+      this._spriteRectsDirty = false;
+    },
+
     _setCommonUniforms: function(pu, fr) {
       var gl = this._gl;
       gl.uniform2f(pu.u.u_anchorMap, fr.anchorMapX, fr.anchorMapY);
@@ -1580,6 +1786,10 @@
       if (this._streamsDirty) {
         this._rebuildStreams();
         this._streamsDirty = false;
+        this._spriteRectsDirty = true;
+      }
+      if (this._spriteRectsDirty) {
+        this._updateSpriteRects();
       }
       if (this._computeHiddenEpoch() !== this._hiddenEpoch) {
         this._refreshHiddenPatches();
@@ -1661,12 +1871,19 @@
       var rect = this._rect, line = this._line;
       var rp = progs.rect, lp = progs.line;
       gl.depthMask(true); // fills and lines record their altitude for the outline pass
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, this._spriteRectTexture);
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, this._atlasTexture);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this._visTexture);
       if (rect && rect.count > 0) {
         gl.useProgram(rp.prog);
         this._setCommonUniforms(rp, fr);
         gl.uniform1i(rp.u.u_visibility, 0);
+        gl.uniform1i(rp.u.u_spriteRects, 1);
+        gl.uniform1i(rp.u.u_atlas, 2);
+        gl.uniform1f(rp.u.u_spritesOn, this._atlas ? RENDER_MODES[_renderMode] : 0);
         gl.uniform1f(rp.u.u_outlinePass, 0);
       }
       if (line && line.count > 0) {

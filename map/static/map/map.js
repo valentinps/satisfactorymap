@@ -467,7 +467,7 @@ var MapApp = {};
         var memberIndices = group && group.indicesById[MapApp.highlightedId];
         if (memberIndices) {
           for (var mi = 0; mi < memberIndices.length; mi++) {
-            this._strokeRectHighlight(ctx, group.bucket, memberIndices[mi], affine);
+            this._strokeRectHighlight(ctx, memberIndices[mi].bucket, memberIndices[mi].index, affine);
           }
         }
         if (bucket.companionBoxBucket && bucket.companionBoxBucket.visible) {
@@ -549,6 +549,9 @@ var MapApp = {};
     _strokeRectHighlight: function(ctx, bucket, idx, affine) {
       var p = idx * 4;
       var footprint = _footprintForPoint(bucket, idx, bucket.points[p + 2]);
+      if (!footprint.verts && this._spriteHighlight(ctx, bucket, p, footprint, affine)) {
+        return;
+      }
       ctx.beginPath();
       if (footprint.verts) {
         _tracePolygon(ctx, bucket.points[p], bucket.points[p + 1], footprint.verts, affine);
@@ -560,6 +563,47 @@ var MapApp = {};
       ctx.strokeStyle = "#ffffff";
       ctx.lineWidth = 2;
       ctx.stroke();
+    },
+
+    // Hovered building drawn as a sprite (webgl_layer.js): instead of the
+    // solid box, which would hide it, redraw its sprite at full opacity with
+    // a white glow hugging its silhouette. The hit area stays the box -- it
+    // is the game's own clearance. False when this instance isn't a sprite.
+    _spriteHighlight: function(ctx, bucket, p, footprint, affine) {
+      if (!this.spriteFor) {
+        return false;
+      }
+      var halfW = footprint.halfWidth, halfD = footprint.halfDepth;
+      var sprite = this.spriteFor(bucket, Math.abs(affine.scaleX));
+      if (!sprite) {
+        return false;
+      }
+      // Same corner math as _traceRect and the GPU rect stream: corner
+      // (-w,-d) is the sprite's first column/row, (+w,-d) runs along its
+      // columns, (-w,+d) along its rows.
+      var cos = Math.cos(-footprint.yaw), sin = Math.sin(-footprint.yaw);
+      var sX = affine.scaleX, sY = affine.scaleY;
+      var cx = affine.originX + bucket.points[p] * sX;
+      var cy = affine.originY + bucket.points[p + 1] * sY;
+      function corner(ux, uy) {
+        var lx = ux * halfW, ly = uy * halfD;
+        return [cx + (cos * lx - sin * ly) * sX, cy + (sin * lx + cos * ly) * sY];
+      }
+      var o = corner(-1, -1), ex = corner(1, -1), ey = corner(-1, 1);
+      var r = sprite.rect;
+      ctx.save();
+      ctx.transform(ex[0] - o[0], ex[1] - o[1], ey[0] - o[0], ey[1] - o[1], o[0], o[1]);
+      ctx.imageSmoothingQuality = "high";
+      // Shadows ignore the current transform, so the glow stays a few
+      // screen px wide at any zoom; two passes make it read on light floors.
+      ctx.shadowColor = "#ffffff";
+      ctx.shadowBlur = 6;
+      ctx.drawImage(sprite.img, r[0], r[1], r[2], r[3], 0, 0, 1, 1);
+      ctx.drawImage(sprite.img, r[0], r[1], r[2], r[3], 0, 0, 1, 1);
+      ctx.shadowBlur = 0;
+      ctx.drawImage(sprite.img, r[0], r[1], r[2], r[3], 0, 0, 1, 1);
+      ctx.restore();
+      return true;
     },
 
     _redraw: function() {

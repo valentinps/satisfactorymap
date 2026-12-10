@@ -184,7 +184,7 @@ pub fn short_class_name(type_path: &str) -> &str {
 }
 
 /// FALLBACK_FOOTPRINTS_METERS: substring-matched marker sizes.
-const FALLBACK_FOOTPRINTS_METERS: [(&str, (f64, f64)); 1] = [("ConveyorLift", (1.0, 1.0))];
+const FALLBACK_FOOTPRINTS_METERS: [(&str, (f64, f64)); 1] = [("ConveyorLift", (2.0, 2.0))];
 
 struct FootprintTables {
     /// ClassName -> (widthMeters, depthMeters).
@@ -246,7 +246,19 @@ fn box_axis(boxes: &[Value], end: &str, axis: &str) -> impl Iterator<Item = f64>
 /// Beams (whose adaptive-length path has its own axis handling) and the
 /// Particle Accelerator's tilted ring, where a rotated 3D AABB would only
 /// inflate the footprint.
+///
+/// The box's RelativeTransform translation (buildings.json "translation",
+/// applied after the rotation) then moves it within the actor frame: a
+/// Manufacturer's second box sits 7m along -Y, a Water Extractor's 4m along
+/// +Y. Game-data archives older than the field simply lack it.
 fn box_xy_ranges(b: &Value) -> ((f64, f64), (f64, f64)) {
+    let ((x0, x1), (y0, y1)) = box_xy_ranges_untranslated(b);
+    let t = |ax: &str| b.get("translation").and_then(|t| t.get(ax)).and_then(Value::as_f64).unwrap_or(0.0);
+    let (tx, ty) = (t("x"), t("y"));
+    ((x0 + tx, x1 + tx), (y0 + ty, y1 + ty))
+}
+
+fn box_xy_ranges_untranslated(b: &Value) -> ((f64, f64), (f64, f64)) {
     let axis = |end: &str, ax: &str| b[end][ax].as_f64().expect("clearance box axis");
     let (min_x, max_x) = (axis("min", "x"), axis("max", "x"));
     let (min_y, max_y) = (axis("min", "y"), axis("max", "y"));
@@ -374,6 +386,9 @@ fn tables() -> &'static FootprintTables {
         // categoryOverrides.json classFootprintsMeters: curated sizes for
         // classes with no usable size data in buildings.json (HUB props,
         // lift-mounted splitters, ...). Applied last so a curated value wins.
+        // An optional third and fourth value are the box center's actor-frame
+        // X/Y offset in meters, for boxes that don't sit on the actor origin
+        // (the Street Light's arm reaches out on one side).
         if let Some(Value::Object(map)) = data.category_overrides.get("classFootprintsMeters") {
             for (class_name, value) in map {
                 let Some(pair) = value.as_array() else { continue };
@@ -382,7 +397,13 @@ fn tables() -> &'static FootprintTables {
                     pair.get(1).and_then(Value::as_f64),
                 ) {
                     footprints_meters.insert(class_name.clone(), (w, d));
-                    footprint_center_offsets_cm.shift_remove(class_name);
+                    let ox = pair.get(2).and_then(Value::as_f64).unwrap_or(0.0) * 100.0;
+                    let oy = pair.get(3).and_then(Value::as_f64).unwrap_or(0.0) * 100.0;
+                    if ox.hypot(oy) >= 1.0 {
+                        footprint_center_offsets_cm.insert(class_name.clone(), (ox, oy));
+                    } else {
+                        footprint_center_offsets_cm.shift_remove(class_name);
+                    }
                 }
             }
         }
@@ -545,15 +566,28 @@ mod tests {
         assert!((cx - 700.0 - 213600.0).abs() < 0.01, "west edge {}", cx - 700.0);
         assert!((cy - 800.0 - 69000.0).abs() < 0.01, "north edge {}", cy - 800.0);
         // Centered footprints get no offset.
-        let smelter = "/Game/FactoryGame/Buildable/Factory/SmelterMk1/Build_SmelterMk1.Build_SmelterMk1_C";
-        assert_eq!(footprint_center_offset_world_cm(smelter, yaw90), None);
+        let constructor = "/Game/FactoryGame/Buildable/Factory/ConstructorMk1/Build_ConstructorMk1.Build_ConstructorMk1_C";
+        assert_eq!(footprint_center_offset_world_cm(constructor, yaw90), None);
+    }
+
+    #[test]
+    fn clearance_box_translation_is_applied() {
+        // The Manufacturer's game data: an 18x12m box at the origin plus an
+        // 18x8m box translated 7m along -Y. Together they span 18x20m,
+        // centered 1m toward -Y -- dropping the translation gave 18x13m.
+        let main = serde_json::json!({"min": {"x": -900.0, "y": -300.0, "z": 0.0}, "max": {"x": 900.0, "y": 900.0, "z": 1100.0}});
+        let moved = serde_json::json!({"min": {"x": -900.0, "y": -400.0, "z": -400.0}, "max": {"x": 900.0, "y": 400.0, "z": -20.0},
+                                       "translation": {"x": 0.0, "y": -700.0, "z": 400.0}});
+        assert_eq!(box_xy_ranges(&moved), ((-900.0, 900.0), (-1100.0, -300.0)));
+        assert_eq!(boxes_xy_union(&[main, moved]), ((-900.0, 900.0), (-1100.0, 900.0)));
     }
 
     #[test]
     fn footprint_tables_load() {
-        // Smelter: Python footprintPixels == [2.7308078822038713, 5.4616157644077425].
+        // Smelter: 5.1m x 10m -- a soft clearance box translated 5cm along +X
+        // widens it from the 5m the untranslated boxes gave.
         let fp = footprint_pixels("/Game/FactoryGame/Buildable/Factory/SmelterMk1/Build_SmelterMk1.Build_SmelterMk1_C");
-        assert_eq!(fp, Some([2.7308078822038713, 5.4616157644077425]));
+        assert_eq!(fp, Some([2.7854240398479484, 5.4616157644077425]));
         // ConveyorLift substring fallback.
         let fp = footprint_pixels("/Game/FactoryGame/Buildable/Factory/ConveyorLiftMk1/Build_ConveyorLiftMk1.Build_ConveyorLiftMk1_C");
         assert!(fp.is_some());
