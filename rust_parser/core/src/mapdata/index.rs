@@ -65,15 +65,15 @@ pub struct TrainInfo {
 }
 
 /// One type path's instances, by reference: actor entries as Slots into the
-/// store (their names decode from headers on demand), lightweights as a bare
-/// count (their synthetic "LightweightBuildable:<tp>:<idx>" ids are fully
-/// derivable). The old shape materialized every instance name as an owned
+/// store (their names decode from headers on demand), lightweights as the
+/// record indices of their live (not dismantled) instances (their synthetic
+/// "LightweightBuildable:<tp>:<idx>" ids derive from those). The old shape materialized every instance name as an owned
 /// String -- tens of MB duplicated beside the store, inside a worker already
 /// near the 4GB wasm ceiling, all of it CBOR-shipped in the lean handoff.
 #[derive(serde::Serialize, serde::Deserialize, Default)]
 pub struct TypePathBucket {
     pub actor_slots: Vec<Slot>,
-    pub lightweight_count: usize,
+    pub lightweight_indices: Vec<u32>,
 }
 
 /// One row of staticItemLocations (typePath is always None there). position/
@@ -111,9 +111,9 @@ pub struct MapIndex {
     pub pipe_network_id_to_total_fluid: IndexMap<i32, f64>,
     pub pipe_network_id_to_members: IndexMap<i32, Vec<String>>,
     /// Positions per lightweight type path; index in the Vec == the <idx> of
-    /// the synthetic id. Replaces the old per-instance map whose keys and
+    /// the synthetic id. None for a dismantled instance's slot. Replaces the old per-instance map whose keys and
     /// per-entry type_path clones cost ~200 bytes x 100k+ instances.
-    pub lightweight_positions_by_type_path: IndexMap<String, Vec<[f64; 3]>>,
+    pub lightweight_positions_by_type_path: IndexMap<String, Vec<Option<[f64; 3]>>>,
     pub instance_slots_by_type_path: IndexMap<String, TypePathBucket>,
     /// itemShortName -> [(instanceName, count)], insertion-ordered (the exact
     /// extract::item_location_index output).
@@ -185,7 +185,7 @@ impl MapIndex {
     }
 
     /// Materialized instance names for one type path: actor names decode
-    /// from their headers, lightweight ids synthesize from the count --
+    /// from their headers, lightweight ids synthesize from their indices --
     /// same content and order the old eagerly-materialized map stored.
     pub fn instance_names_for_type_path(&self, store: &SaveStore, type_path: &str) -> Vec<String> {
         let Some(bucket) = self.instance_slots_by_type_path.get(type_path) else {
@@ -198,7 +198,9 @@ impl MapIndex {
             .map(|&(li, oi)| store.levels[li].headers[oi].instance_name().to_string(data))
             .collect();
         names.extend(
-            (0..bucket.lightweight_count)
+            bucket
+                .lightweight_indices
+                .iter()
                 .map(|idx| format!("LightweightBuildable:{}:{}", type_path, idx)),
         );
         names
@@ -211,7 +213,7 @@ impl MapIndex {
         let (type_path, idx) = rest.rsplit_once(':')?;
         let idx: usize = idx.parse().ok()?;
         let (key, positions) = self.lightweight_positions_by_type_path.get_key_value(type_path)?;
-        positions.get(idx).map(|&p| (key.as_str(), p))
+        positions.get(idx).copied().flatten().map(|p| (key.as_str(), p))
     }
 
     /// CBOR-serialize for the lean-worker handoff: the loaded worker ships
@@ -289,7 +291,7 @@ impl MapIndex {
                 type_path,
                 TypePathBucket {
                     actor_slots: seq_headers.iter().map(|&(_, slot)| slot).collect(),
-                    lightweight_count: 0,
+                    lightweight_indices: Vec::new(),
                 },
             );
         }
@@ -297,8 +299,14 @@ impl MapIndex {
         // ids fold in (setdefault + extend).
         for group in buildings::find_lightweight_buildable_groups(&scan) {
             let type_path = group.type_path.to_string(data);
-            instance_slots_by_type_path.entry(type_path).or_default().lightweight_count +=
-                group.instances.len();
+            instance_slots_by_type_path.entry(type_path).or_default().lightweight_indices.extend(
+                group
+                    .instances
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, i)| !i.is_removed())
+                    .map(|(idx, _)| idx as u32),
+            );
         }
 
         // -- stationNameByStationInstance --------------------------------------
@@ -392,12 +400,14 @@ impl MapIndex {
         }
 
         // -- lightweightPositionsByTypePath ------------------------------------
-        let mut lightweight_positions_by_type_path: IndexMap<String, Vec<[f64; 3]>> =
+        let mut lightweight_positions_by_type_path: IndexMap<String, Vec<Option<[f64; 3]>>> =
             IndexMap::new();
         for group in buildings::find_lightweight_buildable_groups(&scan) {
             let type_path = group.type_path.to_string(data);
-            lightweight_positions_by_type_path
-                .insert(type_path, group.instances.iter().map(|i| i.position).collect());
+            lightweight_positions_by_type_path.insert(
+                type_path,
+                group.instances.iter().map(|i| (!i.is_removed()).then_some(i.position)).collect(),
+            );
         }
 
         // -- train consists ------------------------------------------------------
@@ -601,6 +611,7 @@ impl MapIndex {
         let mut lightweight = serde_json::Map::new();
         for (type_path, positions) in &self.lightweight_positions_by_type_path {
             for (idx, p) in positions.iter().enumerate() {
+                let Some(p) = p else { continue };
                 lightweight.insert(
                     format!("LightweightBuildable:{}:{}", type_path, idx),
                     json!({

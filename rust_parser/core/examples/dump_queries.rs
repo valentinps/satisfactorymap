@@ -85,7 +85,7 @@ fn main() {
     let mut by_count: Vec<(&String, usize)> = index
         .instance_slots_by_type_path
         .iter()
-        .map(|(tp, b)| (tp, b.actor_slots.len() + b.lightweight_count))
+        .map(|(tp, b)| (tp, b.actor_slots.len() + b.lightweight_indices.len()))
         .collect();
     by_count.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
     for (tp, _) in by_count.into_iter().take(20) {
