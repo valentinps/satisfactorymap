@@ -223,6 +223,17 @@ pub struct LightweightInstance {
     pub record_len: u32,
 }
 
+impl LightweightInstance {
+    /// A dismantled instance. The game keeps its slot (so later indices stay
+    /// put) and writes it out blanked: no recipe, no swatch, default colors,
+    /// player index -1, but with its last transform still in place. Only the
+    /// empty recipe is checked: every live instance carries one, and the
+    /// other blank fields don't exist in older subsystem versions.
+    pub fn is_removed(&self) -> bool {
+        self.recipe.path_name.is_empty()
+    }
+}
+
 #[derive(Debug)]
 pub enum PlayerIdx {
     I32(i32), // headerSaveVersion >= 57

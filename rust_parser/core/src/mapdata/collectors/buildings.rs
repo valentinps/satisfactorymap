@@ -207,7 +207,12 @@ pub fn collect_buildings(scan: &SaveScan) -> Value {
             .or_default()
             .entry(type_path.clone())
             .or_insert_with(|| new_building_bucket(&type_path));
+        // `idx` counts removed slots too: it's the record's index in the
+        // group, which the editor's lightweight refs address.
         for (idx, instance) in group.instances.iter().enumerate() {
+            if instance.is_removed() {
+                continue;
+            }
             append_building_instance(
                 bucket,
                 &type_path,
