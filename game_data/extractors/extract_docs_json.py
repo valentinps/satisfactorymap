@@ -102,6 +102,9 @@ CLEARANCE_BOX_RE = re.compile(
 CLEARANCE_ROTATION_RE = re.compile(
    r"RelativeTransform=\(Rotation=\(X=([\-\d.]+),Y=([\-\d.]+),Z=([\-\d.]+),W=([\-\d.]+)\)"
 )
+CLEARANCE_TRANSLATION_RE = re.compile(
+   r"Translation=\(X=([\-\d.]+),Y=([\-\d.]+),Z=([\-\d.]+)\)"
+)
 BUILD_CATEGORY_PATH_RE = re.compile(r"BuildCategories/(Sub_\w+)/(SC_\w+)\.")
 GRID_DIMENSIONS_RE = re.compile(r"\(X=([\-\d.]+),Y=([\-\d.]+),Z=([\-\d.]+)\)")
 # The three Blueprint Designer tiers are the only classes in Docs.json with an
@@ -153,9 +156,10 @@ def parseClearanceBoxes(raw: str) -> list:
    # attempt to remap axes to width/depth/height). A box may carry a
    # RelativeTransform rotation quaternion -- e.g. both Barriers' boxes are
    # yawed 90 degrees relative to the actor -- captured per box as "rotation"
-   # so footprint code can put the box back into the actor's frame.
-   # (Translations also exist but are not captured: footprints are rendered
-   # centered on the actor, so an off-center box can't be represented anyway.)
+   # so footprint code can put the box back into the actor's frame. Its
+   # "translation" (cm, applied after the rotation) is captured too: a
+   # Manufacturer's second box sits 7m along -Y, a Water Extractor's 4m along
+   # +Y, so without it footprints come out the wrong size and off-center.
    if not raw:
       return []
    boxes = []
@@ -172,6 +176,11 @@ def parseClearanceBoxes(raw: str) -> list:
       if rotation:
          qx, qy, qz, qw = (float(v) for v in rotation.groups())
          box["rotation"] = {"x": qx, "y": qy, "z": qz, "w": qw}
+      translation = CLEARANCE_TRANSLATION_RE.search(raw, boxMatch.end(), segmentEnd)
+      if translation:
+         tx, ty, tz = (float(v) for v in translation.groups())
+         if tx or ty or tz:
+            box["translation"] = {"x": tx, "y": ty, "z": tz}
       boxes.append(box)
    return boxes
 
