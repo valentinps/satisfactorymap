@@ -1996,6 +1996,39 @@ button:focus-visible, select:focus-visible, input[type="checkbox"]:focus-visible
   overflow: visible;
 }
 
+/* Close cross, top-right; pinned tooltips only (tooltip.js's closeButton). */
+.tt-close-btn {
+  display: none;
+  position: absolute;
+  top: var(--sp-2);
+  right: var(--sp-2);
+  width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  z-index: 1;
+}
+
+#tt-tooltip.tt-pinned .tt-close-btn {
+  display: inline-flex;
+}
+
+/* Keep the title clear of the cross. */
+#tt-tooltip.tt-pinned .tt-title {
+  padding-right: 22px;
+}
+
+.tt-close-btn:hover {
+  color: var(--text-bright);
+  background: var(--inset);
+}
+
 .tt-popup {
   font-size: var(--fs-md);
   line-height: 1.5;
@@ -2924,6 +2957,16 @@ button:focus-visible, select:focus-visible, input[type="checkbox"]:focus-visible
 
 #categoryNavHeader .btn {
   flex: 1 1 50%;
+}
+
+#renderModeBar {
+  flex: none;
+  padding: var(--sp-2) var(--sp-25) var(--sp-25);
+  border-top: 1px solid var(--border);
+}
+
+#renderModeBar .kicker {
+  margin-bottom: var(--sp-1);
 }
 
 /* ===========================================================================

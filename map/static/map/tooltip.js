@@ -105,9 +105,35 @@ var Tooltip = {};
     element.style.top = Math.max(4, y) + "px";
   }
 
+  // Close cross in the corner, only visible (and clickable) on a pinned
+  // tooltip -- see the .tt-pinned rule in map.css. Closing also drops the
+  // map highlight, like clicking empty map does.
+  var CLOSE_ICON_SVG =
+    '<svg width="10" height="10" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+    '<path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' +
+    '</svg>';
+
+  function closeButton() {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "tt-close-btn";
+    button.title = "Close";
+    button.setAttribute("aria-label", "Close");
+    button.innerHTML = CLOSE_ICON_SVG;
+    button.addEventListener("click", function(event) {
+      event.stopPropagation();
+      Tooltip.unpin();
+      if (window.MapApp && MapApp.setHighlight) {
+        MapApp.setHighlight(null, null);
+      }
+    });
+    return button;
+  }
+
   function setContent(node) {
     var element = ensureElement();
     element.innerHTML = "";
+    element.appendChild(closeButton());
     element.appendChild(node);
     // Re-promote on every show: a tooltip first shown over the map and then
     // over a dialog has to be promoted AFTER the dialog to sit above it.
@@ -576,6 +602,7 @@ var Tooltip = {};
     if (tooltipEl) {
       UI.hideAbove(tooltipEl);
       tooltipEl.style.pointerEvents = "none";
+      tooltipEl.classList.remove("tt-pinned");
     }
   };
 
@@ -606,6 +633,7 @@ var Tooltip = {};
   Tooltip.showFloating = function(clientX, clientY, spec) {
     var element = ensureElement();
     element.style.pointerEvents = "none"; // Hover-only -- never interactive like a pinned tooltip.
+    element.classList.remove("tt-pinned");
     pinned = false;
     pinnedBucketKey = null;
     pinnedId = null;
@@ -621,6 +649,7 @@ var Tooltip = {};
     pinnedId = hit.id;
     var element = ensureElement();
     element.style.pointerEvents = "auto";
+    element.classList.add("tt-pinned");
     renderHit(clientX, clientY, hit);
   };
 

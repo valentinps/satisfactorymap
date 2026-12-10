@@ -178,6 +178,17 @@
            any sidebar checkbox at all. -->
       <button id="resetHiddenButton" class="btn btn-sm btn-block" type="button" style="display:none"></button>
       <div id="categoryNavColumn"></div>
+      <!-- How buildings draw (webgl_layer.js's MapApp.setRenderMode): flat
+           boxes, top-down sprites, or sprites once zoomed in. Shown with the
+           category list once a save is loaded (filters.js). -->
+      <div id="renderModeBar" style="display:none">
+        <div class="kicker">Buildings</div>
+        <div id="renderModes" class="segmented" role="group" aria-label="Building render mode">
+          <button class="btn renderModeBtn" type="button" data-mode="simple" title="Flat boxes at every zoom">Simple</button>
+          <button class="btn renderModeBtn" type="button" data-mode="sprite" title="Top-down building images at every zoom">Sprites</button>
+          <button class="btn renderModeBtn" type="button" data-mode="auto" title="Boxes when zoomed out, building images when zoomed in">Auto</button>
+        </div>
+      </div>
       <!-- Shown until a save is loaded (filters.js hides it): otherwise the
            category list is empty and the dock reads as a broken panel. -->
       <div id="dockEmptyState">

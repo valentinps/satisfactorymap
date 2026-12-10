@@ -22,14 +22,14 @@ var Help = {};
 
   // name -> [width, height] of help/<name>.webp (tools/help_shots.py output).
   var IMAGES = {
-    "altitude": [700, 1638], "bottlenecks": [1400, 911], "box-select": [1400, 729],
-    "building-modal": [900, 1228], "context-menu": [728, 814], "copy-paste-panel": [700, 731],
+    "altitude": [700, 1638], "bottlenecks": [1400, 911], "box-select": [1400, 727],
+    "building-modal": [900, 1228], "context-menu": [728, 814], "copy-paste-panel": [700, 700],
     "depot": [900, 1081], "download-save": [560, 342], "editor-toolbar": [1000, 193],
     "item-highlight": [1400, 962], "item-modal": [900, 1081], "layer-detail": [562, 1100],
     "layers": [562, 1340], "load-save": [560, 244], "measure": [1400, 911], "move": [1400, 962],
     "network": [1400, 911], "offset": [600, 501], "overview": [1400, 788], "paste": [1400, 911],
     "progression-menu": [488, 520], "progression": [900, 1228], "save-details": [560, 342],
-    "search": [900, 579], "selection-bar": [1400, 1121], "selection-inventory": [900, 430],
+    "search": [900, 579], "selection-bar": [1400, 1119], "selection-inventory": [900, 430],
     "selection-list": [900, 915], "site-finder": [1400, 911], "tools": [700, 836],
     "tooltip": [740, 1208], "world": [1400, 962],
   };
@@ -151,12 +151,13 @@ var Help = {};
             "Click a <b>category name</b> (or its <b>&rsaquo;</b>) to open it and switch its subcategories and building types one by one. Click <b>&#9656;</b> on a subcategory to unfold it.",
             "Click <b>&lsaquo;</b> at the top, or press <kbd>Esc</kbd>, to go back to the list of categories.",
             "<b>Check all</b> and <b>Uncheck all</b> at the top show or hide everything at once.",
+            "Under <b>Buildings</b> at the bottom, choose how buildings and vehicles are drawn: <b>Simple</b> boxes, <b>Sprites</b> (top-down images of the real models), or <b>Auto</b>, which switches to sprites as you zoom in. Your choice is remembered.",
           ],
           tips: [
             "Resource nodes, wells, collectables, creature spawners, dropped items and the World layer start hidden, so the factory reads clearly. Switch them on when you need them.",
             "Collectables are split into <em>Remaining</em> and <em>Collected</em>, so you can see which slugs, Somersloops, Mercer Spheres and hard drives you have not picked up yet.",
           ],
-          keywords: "sidebar categories filter visibility toggle switch check all uncheck resource nodes collectables slugs somersloop hard drive spawners vehicles foundation",
+          keywords: "sidebar categories filter visibility toggle switch check all uncheck render mode simple sprites auto resource nodes collectables slugs somersloop hard drive spawners vehicles foundation",
         },
         {
           id: "inspect",
@@ -168,7 +169,7 @@ var Help = {};
             "<b>Point</b> at a building, belt, pipe, node or vehicle: a tooltip follows the cursor.",
             "<b>Click</b> the object to pin the tooltip. It stays open and you can click inside it.",
             "In a pinned tooltip, click <b>All properties</b> to see every raw value the save stores, or the copy icon next to <b>Coordinates</b> to copy them.",
-            "Click anywhere else on the map to close it.",
+            "Click anywhere else on the map, or the <b>&times;</b> in its corner, to close it.",
           ],
           tips: [
             "Machines show their recipe, clock speed, progress, power use, input and output inventories, and power shards or Somersloops.",
