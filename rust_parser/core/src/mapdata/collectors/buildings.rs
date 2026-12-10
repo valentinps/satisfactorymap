@@ -7,7 +7,8 @@ use crate::extract::{find_prop, vector_prop};
 use crate::mapdata::categories::{categorize_subcategory, categorize_type_path, is_hidden_class};
 use crate::mapdata::consts::*;
 use crate::mapdata::geometry::{
-    footprint_for_instance, footprint_pixels, project_xy, world_z_to_meters,
+    footprint_center_offset_world_cm, footprint_for_instance, footprint_pixels, project_xy,
+    world_z_to_meters,
 };
 use crate::mapdata::jsonval::{jnum, py_hypot};
 use crate::mapdata::names::readable_label;
@@ -113,7 +114,16 @@ fn append_building_instance(
     instance_id: String,
     beam_length_cm: Option<f64>,
 ) {
-    let [px, py] = project_xy(position[0], position[1]);
+    // The point is where the footprint is drawn centered, so it goes at the
+    // footprint's center, which for a few buildings isn't the actor origin.
+    let (mut x, mut y) = (position[0], position[1]);
+    if bucket.footprint_pixels.is_some() {
+        if let Some([ox, oy]) = footprint_center_offset_world_cm(type_path, rotation) {
+            x += ox;
+            y += oy;
+        }
+    }
+    let [px, py] = project_xy(x, y);
     let (yaw, tilted_polygon) = footprint_for_instance(
         type_path,
         rotation,

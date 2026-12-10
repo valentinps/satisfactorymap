@@ -191,6 +191,12 @@ struct FootprintTables {
     footprints_meters: IndexMap<String, (f64, f64)>,
     /// ClassName -> (crossHalfACm, crossHalfBCm, defaultLengthCm).
     adaptive_beam_specs: IndexMap<String, (f64, f64, f64)>,
+    /// ClassName -> actor-frame (x, y) cm of the clearance union's center,
+    /// for classes whose footprint isn't centered on the actor origin (the
+    /// AWESOME Sink reaches 6m behind it and 10m in front). Only classes
+    /// whose footprint comes from clearance boxes, and only offsets of 1cm
+    /// or more.
+    footprint_center_offsets_cm: IndexMap<String, (f64, f64)>,
 }
 
 /// Python min()/max() over a generator: plain comparison fold.
@@ -352,9 +358,17 @@ fn tables() -> &'static FootprintTables {
         let mut footprints_meters: IndexMap<String, (f64, f64)> = IndexMap::new();
         footprints_meters.insert("Build_Elevator_C".into(), (8.0, 8.0));
         footprints_meters.insert("Build_FloodlightWall_C".into(), (0.6, 0.3));
+        let mut footprint_center_offsets_cm: IndexMap<String, (f64, f64)> = IndexMap::new();
         for (class_name, entry) in &data.buildings {
             if let Some(footprint) = footprint_meters_from_building_entry(entry) {
                 footprints_meters.insert(class_name.clone(), footprint);
+            }
+            if let Some(boxes) = clearance_boxes(entry) {
+                let ((min_x, max_x), (min_y, max_y)) = boxes_xy_union(boxes);
+                let (ox, oy) = ((min_x + max_x) / 2.0, (min_y + max_y) / 2.0);
+                if ox.hypot(oy) >= 1.0 {
+                    footprint_center_offsets_cm.insert(class_name.clone(), (ox, oy));
+                }
             }
         }
         // categoryOverrides.json classFootprintsMeters: curated sizes for
@@ -368,6 +382,7 @@ fn tables() -> &'static FootprintTables {
                     pair.get(1).and_then(Value::as_f64),
                 ) {
                     footprints_meters.insert(class_name.clone(), (w, d));
+                    footprint_center_offsets_cm.shift_remove(class_name);
                 }
             }
         }
@@ -395,8 +410,23 @@ fn tables() -> &'static FootprintTables {
                 .insert(class_name.clone(), (cross_half_a_cm, cross_half_b_cm, default_length.unwrap()));
         }
 
-        FootprintTables { footprints_meters, adaptive_beam_specs }
+        FootprintTables { footprints_meters, adaptive_beam_specs, footprint_center_offsets_cm }
     })
+}
+
+/// World-space XY (cm) from an instance's actor origin to the center of its
+/// rendered footprint: the clearance center offset rotated into the world.
+/// None when the footprint is centered on the origin (most buildings) or
+/// is an adaptive-length beam (whose silhouette has its own anchoring).
+pub fn footprint_center_offset_world_cm(type_path: &str, rotation: [f64; 4]) -> Option<[f64; 2]> {
+    let t = tables();
+    let class_name = short_class_name(type_path);
+    if t.adaptive_beam_specs.contains_key(class_name) {
+        return None;
+    }
+    let &(ox, oy) = t.footprint_center_offsets_cm.get(class_name)?;
+    let [wx, wy, _] = rotate_vector_by_quaternion(rotation, [ox, oy, 0.0]);
+    Some([wx, wy])
 }
 
 /// sav_map_data.footprintPixels: bucket-level [halfWidthPx, halfDepthPx], or
@@ -498,6 +528,25 @@ mod tests {
                 "half width {half_width_px}");
         assert!((half_depth_px - meters_to_pixel_length(2.0)).abs() < 0.01,
                 "half depth {half_depth_px}");
+    }
+
+    #[test]
+    fn off_center_footprint_is_shifted() {
+        // A real save: an AWESOME Sink at (2143, 696)m yawed 90 degrees, its
+        // NW corner shared with a Refinery's SW corner at (2136, 690)m. Its
+        // clearance spans x -6..+10m, y +-7m, so drawn centered on the actor
+        // it overlapped the refinery by 2m.
+        let tp = "/Game/FactoryGame/Buildable/Factory/ResourceSink/Build_ResourceSink.Build_ResourceSink_C";
+        let half = std::f64::consts::FRAC_1_SQRT_2;
+        let yaw90 = [0.0, 0.0, half, half];
+        let [ox, oy] = footprint_center_offset_world_cm(tp, yaw90).expect("sink offset");
+        let (cx, cy) = (214300.0 + ox, 69600.0 + oy);
+        // Yawed 90: local X (16m) runs along world Y, local Y (14m) along X.
+        assert!((cx - 700.0 - 213600.0).abs() < 0.01, "west edge {}", cx - 700.0);
+        assert!((cy - 800.0 - 69000.0).abs() < 0.01, "north edge {}", cy - 800.0);
+        // Centered footprints get no offset.
+        let smelter = "/Game/FactoryGame/Buildable/Factory/SmelterMk1/Build_SmelterMk1.Build_SmelterMk1_C";
+        assert_eq!(footprint_center_offset_world_cm(smelter, yaw90), None);
     }
 
     #[test]
