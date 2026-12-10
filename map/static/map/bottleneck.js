@@ -78,8 +78,37 @@ var Bottleneck = {};
     return bucketExists() && shownKey !== null && shownKey === bottleneckKey(bottleneck);
   };
 
+  // The floating "Hide bottlenecks" pill (index.html's #bottleneckBanner),
+  // up exactly while markers are.
+  function setBanner(visible) {
+    var banner = document.getElementById("bottleneckBanner");
+    if (banner) {
+      banner.style.display = visible ? "" : "none";
+    }
+  }
+  (function wireBanner() {
+    var hide = document.getElementById("bottleneckBannerHide");
+    if (hide) {
+      hide.addEventListener("click", function() {
+        Bottleneck.clear();
+        if (window.BottleneckFinder && BottleneckFinder.hidePins) {
+          BottleneckFinder.hidePins(); // the finder's "Pin every slow segment" pins
+        }
+        // A pinned tooltip's "Show on map" toggle reads isShowing(): redraw
+        // it so it doesn't keep claiming the markers are up.
+        if (window.Tooltip && Tooltip.isPinned()) {
+          Tooltip.unpin();
+          if (window.MapApp && MapApp.setHighlight) {
+            MapApp.setHighlight(null, null);
+          }
+        }
+      });
+    }
+  })();
+
   Bottleneck.clear = function() {
     shownKey = null;
+    setBanner(false);
     var had = bucketExists();
     if (window.MapApp) {
       MapApp.setLineOverlays(null);
@@ -293,6 +322,7 @@ var Bottleneck = {};
       iconOpacity: 1,
     });
     shownKey = bottleneckKey(bottleneck);
+    setBanner(true);
 
     // Every vertex of the run, as [x, y, z] -- feeds both the altitude widen
     // and the view fit below. Leaflet CRS.Simple wants (lat=y, lng=x), the

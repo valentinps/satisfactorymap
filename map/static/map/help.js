@@ -520,6 +520,7 @@ var Help = {};
             "Open <b>Tools &rarr; Bottleneck finder</b>. Your save is scanned, and the lines are listed worst first.",
             "Each row shows the line's real speed and how many of its segments limit it. Click a row to see the line on the map, its slow segments in red.",
             "Untick <b>Pin every slow segment on the map</b> to hide the warning pins.",
+            "While a line is traced, <b>Hide bottlenecks</b> at the top of the map removes the trace and every warning pin at once.",
           ],
           tips: [
             "A line is the stretch of belt between two splitters, mergers or machines. Pipes are not checked.",

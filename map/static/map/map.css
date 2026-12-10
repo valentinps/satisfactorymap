@@ -3651,6 +3651,51 @@ button:focus-visible, select:focus-visible, input[type="checkbox"]:focus-visible
   top: var(--sp-3);
 }
 
+/* Bottleneck banner (bottleneck.js): same pill as the filter banner, in the
+   bottleneck markers' red. Drops below the filter banner while that one is
+   showing (finditem.js hides it with an inline display:none). */
+#bottleneckBanner {
+  position: absolute;
+  top: var(--sp-3);
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 90vw;
+  padding: 8px 8px 8px 14px;
+  background: var(--surface-2);
+  border: 1px solid rgba(255, 45, 85, 0.7);
+  border-radius: var(--r-pill);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+  color: var(--text);
+  font-size: var(--fs-md);
+}
+
+#activeFilterBanner:not([style*="none"]) ~ #bottleneckBanner {
+  top: calc(var(--sp-3) + 56px);
+}
+
+#bottleneckBanner > svg {
+  color: #ff2d55;
+  flex: none;
+}
+
+#bottleneckBannerLabel {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+#bottleneckBannerHide {
+  border-color: rgba(255, 45, 85, 0.7);
+  background: rgba(255, 45, 85, 0.14);
+  color: #ff8fa6;
+}
+
+#bottleneckBannerHide:hover {
+  background: rgba(255, 45, 85, 0.26);
+  color: var(--text-bright);
+}
+
 #editorToolbar {
   top: var(--sp-3);
 }

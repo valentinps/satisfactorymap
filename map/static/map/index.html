@@ -455,6 +455,19 @@
     <button id="activeFilterClear" class="btn btn-sm" type="button" title="Remove this filter and restore every layer that was visible before">Clear filter</button>
   </div>
 
+  <!-- "Bottleneck markers are up" (bottleneck.js): the amber/red line trace
+       and warning pins otherwise stay until another line is shown or the save
+       reloads. Sits under the filter banner when both are showing. -->
+  <div id="bottleneckBanner" style="display:none">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+      <path d="M12 3 22 20H2Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+      <line x1="12" y1="9" x2="12" y2="14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="12" cy="17" r="1" fill="currentColor"/>
+    </svg>
+    <span id="bottleneckBannerLabel">Bottleneck shown</span>
+    <button id="bottleneckBannerHide" class="btn btn-sm" type="button" title="Remove the bottleneck markers from the map">Hide bottlenecks</button>
+  </div>
+
   <!-- Shown after a rectangle selection: the count plus what can be done with
        it. Bottom-centre of the map, clear of the app bar and of the rectangle
        just drawn. -->

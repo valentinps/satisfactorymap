@@ -246,6 +246,14 @@ var BottleneckFinder = {};
     render();
   };
 
+  // The map's "Hide bottlenecks" banner (bottleneck.js) takes these too.
+  BottleneckFinder.hidePins = function() {
+    if (dom.pins.checked) {
+      dom.pins.checked = false;
+      removePins();
+    }
+  };
+
   dom.pins.addEventListener("change", function() {
     if (dom.pins.checked) {
       addPins();
