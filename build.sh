@@ -8,8 +8,8 @@ set -euo pipefail
 # fetching "latest" of an installer -- or an unverified game-data blob -- would
 # let an upstream change (or compromise) flow straight into the deployed site.
 WASM_PACK_VERSION="v0.15.0"
-GAME_DATA_URL="https://github.com/valentinps/satisfactorymap/releases/download/game-data-v4/game_data.zip"
-GAME_DATA_SHA256="c966bafb2ecc9384077043610581411b5f05398f99b4a0e81833ccbba344d168"
+GAME_DATA_URL="https://github.com/valentinps/satisfactorymap/releases/download/game-data-v5/game_data.zip"
+GAME_DATA_SHA256="eb65986848b316c7e0ad9eab259af9faa83c112edb29451179b59c2846de548a"
 
 echo "Installing Rust..."
 # rustup itself is fetched over pinned-TLS; the toolchain is stable (pin it
