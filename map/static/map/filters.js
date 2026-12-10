@@ -1936,7 +1936,7 @@ var Filters = {};
 
   // Simple / Sprites / Auto (webgl_layer.js keeps and stores the choice).
   function syncRenderModeButtons() {
-    var mode = MapApp.getRenderMode ? MapApp.getRenderMode() : "auto";
+    var mode = MapApp.getRenderMode ? MapApp.getRenderMode() : "simple";
     var buttons = document.querySelectorAll(".renderModeBtn");
     for (var i = 0; i < buttons.length; i++) {
       var on = buttons[i].getAttribute("data-mode") === mode;

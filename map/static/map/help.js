@@ -151,7 +151,7 @@ var Help = {};
             "Click a <b>category name</b> (or its <b>&rsaquo;</b>) to open it and switch its subcategories and building types one by one. Click <b>&#9656;</b> on a subcategory to unfold it.",
             "Click <b>&lsaquo;</b> at the top, or press <kbd>Esc</kbd>, to go back to the list of categories.",
             "<b>Check all</b> and <b>Uncheck all</b> at the top show or hide everything at once.",
-            "Under <b>Buildings</b> at the bottom, choose how buildings and vehicles are drawn: <b>Simple</b> boxes, <b>Sprites</b> (top-down images of the real models), or <b>Auto</b>, which switches to sprites as you zoom in. Your choice is remembered.",
+            "Under <b>Rendering</b> at the bottom, choose how buildings and vehicles are drawn: <b>Simple</b> boxes, <b>Sprites</b> (top-down images of the real models), or <b>Auto</b>, which switches to sprites as you zoom in. Your choice is remembered.",
           ],
           tips: [
             "Resource nodes, wells, collectables, creature spawners, dropped items and the World layer start hidden, so the factory reads clearly. Switch them on when you need them.",

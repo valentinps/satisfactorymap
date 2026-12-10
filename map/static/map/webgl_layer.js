@@ -102,7 +102,7 @@
   // any zoom, "auto" fades sprites in by zoom. Remembered across visits.
   var RENDER_MODE_KEY = "smapRenderMode";
   var RENDER_MODES = { simple: 0, sprite: 1, auto: 2 };
-  var _renderMode = "auto";
+  var _renderMode = "simple";
   try {
     var storedMode = localStorage.getItem(RENDER_MODE_KEY);
     if (RENDER_MODES.hasOwnProperty(storedMode)) {
