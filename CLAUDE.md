@@ -18,6 +18,28 @@ Pushing to `main` deploys straight to Cloudflare Pages. Work on a branch and
 merge into `main` only when asked. Experimental branches are merged with
 `--no-ff`.
 
+## Desktop releases
+
+`py tools/release.py --notes docs/release-notes-X.Y.Z.md` builds the site and
+the signed Tauri installers, then creates a **draft** GitHub release with the
+MSI, the setup exe and `latest.json`.
+
+1. Merge the work into `main` and push it.
+2. Bump the version in `rust_parser/tauri/tauri.conf.json`,
+   `rust_parser/tauri/Cargo.toml` and the `sav_tauri` entry of
+   `rust_parser/Cargo.lock`.
+3. Write `docs/release-notes-X.Y.Z.md` in the style of the earlier ones. End
+   it with a `{CHECKSUMS}` placeholder; the script fills it in.
+4. Commit and push. The script refuses to run unless HEAD is `origin/main`
+   and the tree is clean.
+5. Run the script. Publishing the draft makes it Latest, and every installed
+   app then auto-updates to it, so publish only when the user says so.
+
+The GitHub API sometimes returns HTTP 500 even though the request worked. If
+a create, upload or publish call fails, check the release's current state
+with `gh release list` / `gh release view` before retrying, or you may end up
+with a duplicate draft.
+
 ## Game data archive
 
 Nothing under `game_data/generated/` is committed. CI and `build.sh` download
